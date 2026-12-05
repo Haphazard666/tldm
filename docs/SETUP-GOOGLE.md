@@ -14,7 +14,16 @@ see an "unverified app" screen. That's fine for testing.
    - SHA-1 for the test APK (Expo's public debug key):
      `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
    - Create. No client ID needs to go into the app; Google matches package + SHA-1.
-7. For the Play Store build, add a second Android client with the **app signing key SHA-1** from
-   Play Console → Test and release → App integrity.
+That's all for testing: the APK from GitHub Actions now signs in.
+
+## Later, only when publishing to Google Play
+
+Skip this until the app exists in Play Console (needs a Play developer account).
+Google re-signs Play Store builds with its own key, so that key needs its own Android client too:
+
+1. play.google.com/console → pick **TL;DM** → left menu **Test and release** → **App integrity**.
+2. Under **Play app signing**, open the **App signing key certificate** section and copy the **SHA-1** line.
+3. Back in console.cloud.google.com → **Google Auth Platform → Clients → Create client** → **Android**,
+   package `one.haphazard.tldm`, paste that SHA-1 → **Create**.
 
 Verification (before public release) needs a homepage, a privacy policy and a short demo video.
