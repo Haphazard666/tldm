@@ -1,0 +1,38 @@
+# Builds an installable APK. Manual run or a v* tag only, never on every push:
+# about 10-15 minutes each against the free plan's 2,000 minutes/month.
+# arm64 only and 1-day retention keep artifacts far under the 0.5 GB storage cap.
+name: APK
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+concurrency: { group: apk, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install --clean
+        env: { CI: 1, EXPO_NO_TELEMETRY: 1 }
+      - name: Gradle assembleRelease (arm64)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - name: Name the APK
+        run: |
+          v=$(node -p "require('./app.json').expo.version")
+          mv android/app/build/outputs/apk/release/app-release.apk "tldm-$v-${GITHUB_SHA::7}.apk"
+          ls -la *.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tldm-apk
+          path: tldm-*.apk
+          retention-days: 1
+          compression-level: 0

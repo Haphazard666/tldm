@@ -1,0 +1,85 @@
+// Calls Claude or Gemini directly with the user's own key (no proxy).
+// Non-streaming: the result goes into an email, nobody watches it type.
+import { buildPrompt } from '../shared/prompt.js';
+
+export type Provider = 'claude' | 'gemini';
+export type Attachment = { kind: 'pdf'; data: string } | { kind: 'youtube'; url: string };
+export type SummaryOptions = {
+  provider: Provider;
+  apiKey: string;
+  model: string;
+  style: string;
+  length: string;
+  language: string;
+  text?: string;
+  title?: string;
+  url?: string;
+  pageLang?: string;
+  media?: 'pdf' | 'youtube';
+  attachment?: Attachment;
+  fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+};
+
+export const MODELS: Record<Provider, string[]> = {
+  claude: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'],
+  gemini: ['gemini-3.5-flash', 'gemini-3.1-flash-lite'],
+};
+
+export class AiError extends Error {}
+
+const MAX_INPUT_CHARS = 120_000;
+
+export async function summarize(o: SummaryOptions): Promise<string> {
+  const f = o.fetchImpl ?? fetch;
+  let text = o.text ?? '';
+  const truncated = text.length > MAX_INPUT_CHARS;
+  if (truncated) text = text.slice(0, MAX_INPUT_CHARS);
+  const p = buildPrompt({ text, title: o.title, url: o.url, style: o.style, length: o.length, language: o.language, pageLang: o.pageLang, truncated, media: o.media });
+  if (o.provider === 'claude') {
+    if (o.attachment?.kind === 'youtube') throw new AiError('Claude cannot watch videos. YouTube needs a Gemini key.');
+    const content = o.attachment?.kind === 'pdf'
+      ? [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: o.attachment.data } }, { type: 'text', text: p.user }]
+      : [{ type: 'text', text: p.user }];
+    const res = await f('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: o.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: o.model, max_tokens: p.maxTokens, system: p.system, messages: [{ role: 'user', content }], output_config: { effort: 'low' } }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new AiError(describe('Claude', res.status, body?.error?.message));
+    if (body.stop_reason === 'refusal') throw new AiError('The model declined to summarize this.');
+    const out = (body.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('').trim();
+    if (!out) throw new AiError('Claude returned an empty summary.');
+    return out;
+  }
+  const parts = o.attachment?.kind === 'pdf'
+    ? [{ inlineData: { mimeType: 'application/pdf', data: o.attachment.data } }, { text: p.user }]
+    : o.attachment?.kind === 'youtube'
+      ? [{ fileData: { fileUri: o.attachment.url } }, { text: p.user }]
+      : [{ text: p.user }];
+  const res = await f(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(o.model)}:generateContent`, {
+    method: 'POST',
+    signal: o.signal,
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': o.apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: p.system }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { maxOutputTokens: p.maxTokens * 4, thinkingConfig: { thinkingLevel: 'LOW' } },
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AiError(describe('Gemini', res.status, body?.error?.message));
+  const out = (body.candidates?.[0]?.content?.parts ?? []).map((x: { text?: string }) => x.text ?? '').join('').trim();
+  if (!out) throw new AiError('Gemini returned an empty summary.');
+  return out;
+}
+
+function describe(name: string, status: number, detail?: string): string {
+  if (status === 401 || status === 403) return `${name} rejected your API key. Check it in Settings.`;
+  if (status === 404) return `That ${name} model is not available for your key.`;
+  if (status === 429) return `${name} is rate limiting your key. Try again shortly.`;
+  if (status === 529 || status === 503) return `${name} is overloaded. Try again shortly.`;
+  return `${name} returned an error (${status})${detail ? `: ${detail.slice(0, 120)}` : ''}.`;
+}
