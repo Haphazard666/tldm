@@ -13,7 +13,14 @@ const LINKS: { section: string; items: LinkItem[] }[] = [
     items: [
       { title: 'Web version', note: 'tldm.haphazard.one', url: 'https://tldm.haphazard.one' },
       { title: 'Report a problem', note: 'Opens a new issue on GitHub', url: 'https://github.com/Haphazard666/tldm/issues/new' },
+      { title: 'Privacy policy', note: 'tldm.haphazard.one/app/privacy.html', url: 'https://tldm.haphazard.one/app/privacy.html' },
       { title: 'Source code', note: 'github.com/Haphazard666/tldm', url: 'https://github.com/Haphazard666/tldm' },
+    ],
+  },
+  {
+    section: 'Haphazard',
+    items: [
+      { title: "Yuval's website", note: 'yuval.haphazard.one', url: 'https://yuval.haphazard.one' },
     ],
   },
   {
