@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../components/AppState';
 import { Button, Card, Choice, Label, Masthead } from '../components/ui';
@@ -36,6 +36,10 @@ export default function SettingsScreen() {
   const connect = async () => {
     try {
       const email = await signIn();
+      // Lets TL;DM show "Sending…" and tell you when a share fails (Android 13+ asks once).
+      if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+        await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => null);
+      }
       setAccount(email);
       if (email && settings.recipients.length === 0) {
         update({ recipients: [email] });

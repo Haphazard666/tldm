@@ -1,7 +1,8 @@
-// Opened by the share sheet. Does the whole job, shows the result for a moment, then
-// hands the phone back to the app you shared from.
+// Opened by the share sheet. Hands the phone straight back to the app you shared from and
+// finishes in the background under a short foreground service. Only problems notify.
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
+import { moveToBack, notify, startSending, stopSending } from '../../modules/tldm-background';
 import { useRouter } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
 import { useApp } from '../components/AppState';
@@ -24,6 +25,13 @@ export default function ShareScreen() {
   const router = useRouter();
   const [result, setResult] = useState<Result | null>(null);
   const started = useRef(false);
+  const sending = useRef(false);
+
+  // Get out of the way at once, before settings even load.
+  useEffect(() => {
+    sending.current = startSending('Sending to your inbox…');
+    if (sending.current) moveToBack();
+  }, []);
 
   useEffect(() => {
     if (!ready || started.current) return;
@@ -34,7 +42,14 @@ export default function ShareScreen() {
       const r = await runShare(share, { prefs: settings, keys, readPage, readFileBase64, summarize, sendMail });
       setResult(r);
       await pushRecent({ ...r, id: String(Date.now()), at: Date.now(), share });
-      if (r.status !== 'failed') setTimeout(() => BackHandler.exitApp(), 1800);
+      if (sending.current) {
+        stopSending();
+        if (r.status === 'failed') notify('✕ TL;DM: not sent', `${r.title}. ${r.note ?? ''}`.trim());
+        else if (r.status === 'sent_fallback') notify('! TL;DM: sent without summary', `${r.title}. ${r.note ?? ''}`.trim());
+        router.replace('/');
+      } else if (r.status !== 'failed') {
+        setTimeout(() => BackHandler.exitApp(), 1800);
+      }
     })();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["one.haphazard.tldm.background.TldmBackgroundModule"] }
+}
