@@ -6,6 +6,7 @@ import { Button, Card, Choice, Label, Masthead } from '../components/ui';
 import { MODELS, type Provider } from '../lib/ai';
 import { ADDRESS_RE } from '../lib/mime';
 import { signIn, signOut } from '../lib/gmail';
+import { appVersion } from '../lib/version';
 
 const STYLES = [{ value: 'tldr_bullets', label: 'TL;DR + bullets' }, { value: 'bullets', label: 'Bullets' }, { value: 'paragraph', label: 'Paragraph' }];
 const LENGTHS = [{ value: 'short', label: 'Short' }, { value: 'medium', label: 'Medium' }, { value: 'detailed', label: 'Detailed' }];
@@ -104,6 +105,12 @@ export default function SettingsScreen() {
         <Text style={{ color: colors.muted, marginVertical: 6 }}>Language</Text>
         <Choice value={settings.language} onChange={(v) => update({ language: v })} options={LANGUAGES} />
         <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12 }}>YouTube videos need a Gemini key. Pages, text and PDFs go only to the provider you pick, using your key.</Text>
+
+        <Label>About</Label>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={{ color: colors.muted, fontFamily: 'monospace', flex: 1 }}>TL;DM {appVersion().label}</Text>
+          <Button title="About TL;DM" onPress={() => router.push('/about')} />
+        </View>
       </Card>
     </ScrollView>
   );

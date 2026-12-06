@@ -1,8 +1,9 @@
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../components/AppState';
 import { Button, Card, Masthead } from '../components/ui';
 import { STATUS } from '../components/theme';
+import { appVersion } from '../lib/version';
 
 export default function Home() {
   const { recent, colors, account, keys, settings } = useApp();
@@ -44,7 +45,9 @@ export default function Home() {
           }}
         />
       </Card>
-      <Text style={{ textAlign: 'center', color: colors.muted, fontFamily: 'monospace', fontSize: 10, letterSpacing: 0.8 }}>A HAPHAZARD THING</Text>
+      <Pressable onPress={() => router.push('/about')} accessibilityRole="button" accessibilityLabel="About TL;DM" hitSlop={12}>
+        <Text style={{ textAlign: 'center', color: colors.muted, fontFamily: 'monospace', fontSize: 10, letterSpacing: 0.8 }}>A HAPHAZARD THING · v{appVersion().name} · ABOUT</Text>
+      </Pressable>
     </View>
   );
 }
