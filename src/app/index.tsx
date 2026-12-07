@@ -58,7 +58,7 @@ export default function Home() {
             {recent.length ? (
               <Button title="Clear" onPress={() => Alert.alert('Clear Recent?', 'This only clears the list on this phone. Sent emails stay in Gmail.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => clearAllRecent() }])} />
             ) : null}
-            <Button title="Settings" onPress={() => router.push('/settings')} />
+            <Button testID="settings" title="Settings" onPress={() => router.push('/settings')} />
           </View>
         </View>
         <FlatList

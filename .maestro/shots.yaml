@@ -1,0 +1,43 @@
+# Store screenshots + a recording of the setup wizard. Runs on the CI emulator against the
+# demo build (EXPO_PUBLIC_DEMO=1): see .github/workflows/shots.yml.
+appId: one.haphazard.tldm
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Too long? Mail it."
+    timeout: 60000
+- startRecording: setup-wizard
+- waitForAnimationToEnd
+- takeScreenshot: 01-welcome
+- tapOn: { id: "start" }
+- extendedWaitUntil: { visible: { id: "connect" }, timeout: 10000 }
+- takeScreenshot: 02-gmail
+- tapOn: { id: "connect" }
+- extendedWaitUntil: { visible: "Who gets the emails?", timeout: 10000 }
+- takeScreenshot: 03-recipients
+- tapOn: { id: "next" }
+- extendedWaitUntil: { visible: "Get a free Gemini key", timeout: 10000 }
+- takeScreenshot: 04-key
+- tapOn: { id: "paste-key" }
+- extendedWaitUntil: { visible: ".*Key works.*", timeout: 10000 }
+- takeScreenshot: 05-key-works
+- tapOn: { id: "next" }
+- extendedWaitUntil: { visible: "Send yourself a test", timeout: 10000 }
+- tapOn: { id: "send-sample" }
+- extendedWaitUntil: { visible: ".*Check your inbox.*", timeout: 15000 }
+- takeScreenshot: 06-test-sent
+- tapOn: { id: "notify-yes" }
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil: { visible: "Recent", timeout: 10000 }
+- waitForAnimationToEnd
+- takeScreenshot: 07-home
+- tapOn: { id: "settings" }
+- extendedWaitUntil: { visible: "Settings", timeout: 10000 }
+- waitForAnimationToEnd
+- takeScreenshot: 08-settings
+- stopRecording

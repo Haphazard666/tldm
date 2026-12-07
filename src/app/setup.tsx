@@ -14,6 +14,7 @@ import { sendMail, signIn } from '../lib/gmail';
 import { readFileBase64 } from '../lib/files';
 import { runShare } from '../lib/pipeline';
 import { allowNotifications } from '../lib/notifyPermission';
+import { DEMO, DEMO_ACCOUNT, demoRecent, wait } from '../lib/demo';
 
 const STEPS = 5;
 
@@ -40,7 +41,7 @@ A short summary closes the gap. Three or four lines are enough to tell whether a
 That is the whole idea behind TL;DM: share anything from any app, get the short version by email, and decide later with the facts in front of you. This sample was summarized with your own key and sent from your own Gmail, which means setup worked.`;
 
 export default function Setup() {
-  const { settings, update, keys, setKey, account, setAccount, colors } = useApp();
+  const { settings, update, keys, setKey, account, setAccount, colors, pushRecent } = useApp();
   const readPage = usePageReader();
   const router = useRouter();
   const [step, setStep] = useState(account ? 1 : 0);
@@ -53,7 +54,8 @@ export default function Setup() {
   const input = { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.field, color: colors.fg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15 } as const;
   const hasKey = Object.values(keys).some(Boolean);
 
-  const finish = () => {
+  const finish = async () => {
+    if (DEMO) for (const item of demoRecent().reverse()) await pushRecent(item);
     update({ setupDone: true });
     router.replace('/');
   };
@@ -61,7 +63,7 @@ export default function Setup() {
   const connect = async () => {
     setBusy(true);
     try {
-      const email = await signIn();
+      const email = DEMO ? (await wait(500), DEMO_ACCOUNT) : await signIn();
       if (!email) return;
       setAccount(email);
       if (!recipients.length) setRecipients([email]);
@@ -86,11 +88,11 @@ export default function Setup() {
   };
 
   const pasteKey = async () => {
-    const key = (await Clipboard.getStringAsync()).trim();
+    const key = DEMO ? 'AIzaSyDemoDemoDemoDemoDemoDemoDemo0000' : (await Clipboard.getStringAsync()).trim();
     if (!key) return setKeyMsg({ ok: false, text: 'The clipboard is empty. Copy the key first.' });
     setBusy(true);
     setKeyMsg(null);
-    const problem = await checkKey(provider, key);
+    const problem = DEMO ? (await wait(700), null) : await checkKey(provider, key);
     setBusy(false);
     if (problem) return setKeyMsg({ ok: false, text: problem });
     await setKey(provider, key);
@@ -102,6 +104,12 @@ export default function Setup() {
 
   const tryIt = async () => {
     setTrial({ phase: 'Summarizing with your key…' });
+    if (DEMO) {
+      await wait(1800);
+      setTrial({ phase: 'Sending from your Gmail…' });
+      await wait(900);
+      return setTrial({ phase: `✓ Sent to ${recipients.join(', ')}. Check your inbox.`, done: true });
+    }
     const r = await runShare({ text: SAMPLE_TEXT, title: SAMPLE_TITLE }, {
       prefs: { ...settings, recipients },
       keys,
@@ -137,7 +145,7 @@ export default function Setup() {
         <H>Too long? Mail it.</H>
         <P>Share any link, text, PDF or YouTube video to TL;DM. A few seconds later a short summary lands in your inbox, with the link.</P>
         <P muted>Setup takes about two minutes: connect Gmail, pick who gets the emails, add a free AI key, and send yourself a test.</P>
-        <Row><Button primary title="Start" onPress={() => setStep(account ? 2 : 1)} /></Row>
+        <Row><Button primary testID="start" title="Start" onPress={() => setStep(account ? 2 : 1)} /></Row>
       </>
     );
   } else if (step === 1) {
@@ -149,7 +157,7 @@ export default function Setup() {
         {account ? <P><Text style={{ color: colors.ok }}>✓ Connected as {account}</Text></P> : null}
         <Row>
           <Back />
-          {account ? <Button primary title="Next" onPress={() => setStep(2)} /> : <Button primary title={busy ? 'Connecting…' : 'Connect Gmail'} disabled={busy} onPress={connect} />}
+          {account ? <Button primary testID="next" title="Next" onPress={() => setStep(2)} /> : <Button primary testID="connect" title={busy ? 'Connecting…' : 'Connect Gmail'} disabled={busy} onPress={connect} />}
         </Row>
       </>
     );
@@ -170,7 +178,7 @@ export default function Setup() {
           <TextInput style={[input, { flex: 1 }]} value={extra} onChangeText={setExtra} onSubmitEditing={addRecipient} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder="+ Add another address" placeholderTextColor={colors.muted} />
           <Button title="Add" disabled={!extra.trim()} onPress={addRecipient} />
         </View>
-        <Row><Back /><Button primary title="Next" disabled={!recipients.length} onPress={saveRecipients} /></Row>
+        <Row><Back /><Button primary testID="next" title="Next" disabled={!recipients.length} onPress={saveRecipients} /></Row>
       </>
     );
   } else if (step === 3) {
@@ -185,8 +193,8 @@ export default function Setup() {
           </View>
         ))}
         <Row>
-          <Button primary title={`Open ${provider === 'gemini' ? 'Google AI Studio' : PROVIDER_NAME[provider]}`} onPress={() => Linking.openURL(KEY_PAGE[provider])} />
-          <Button title={busy ? 'Checking…' : 'Paste key'} disabled={busy} onPress={pasteKey} />
+          <Button primary title={`Open ${provider === 'gemini' ? 'Google AI Studio' : PROVIDER_NAME[provider]}`} onPress={() => (DEMO ? null : Linking.openURL(KEY_PAGE[provider]))} testID="open-key-page" />
+          <Button testID="paste-key" title={busy ? 'Checking…' : 'Paste key'} disabled={busy} onPress={pasteKey} />
         </Row>
         {busy ? <ActivityIndicator color={colors.brand} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
         {keyMsg ? <Text style={{ color: keyMsg.ok ? colors.ok : colors.bad, marginTop: 10 }}>{keyMsg.ok ? '' : '✕ '}{keyMsg.text}</Text> : null}
@@ -200,7 +208,7 @@ export default function Setup() {
         </View>
         <Row>
           <Back />
-          <Button primary title="Next" disabled={!hasKey} onPress={() => setStep(4)} />
+          <Button primary testID="next" title="Next" disabled={!hasKey} onPress={() => setStep(4)} />
           {!hasKey ? <Button title="Skip for now" onPress={() => setStep(4)} /> : null}
         </Row>
       </>
@@ -218,14 +226,14 @@ export default function Setup() {
         ) : null}
         <Row>
           <Back />
-          {!trial?.done ? <Button primary title={trial && !trial.bad ? 'Sending…' : trial?.bad ? 'Try again' : 'Send me a sample'} disabled={!!trial && !trial.bad} onPress={tryIt} /> : null}
+          {!trial?.done ? <Button primary testID="send-sample" title={trial && !trial.bad ? 'Sending…' : trial?.bad ? 'Try again' : 'Send me a sample'} disabled={!!trial && !trial.bad} onPress={tryIt} /> : null}
         </Row>
         {trial?.done ? (
           <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14 }}>
             <P>From now on, tap Share in any app and pick TL;DM.</P>
             <P muted>Want a ping when each email is sent?</P>
             <Row>
-              <Button primary title="Yes, notify me" onPress={async () => { await allowNotifications(true); update({ notifySent: true }); finish(); }} />
+              <Button primary testID="notify-yes" title="Yes, notify me" onPress={async () => { await allowNotifications(true); update({ notifySent: true }); finish(); }} />
               <Button title="No thanks" onPress={() => { update({ notifySent: false }); finish(); }} />
             </Row>
           </View>

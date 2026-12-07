@@ -25,12 +25,13 @@ export function Label({ children }: { children: React.ReactNode }) {
   return <Text style={{ color: colors.muted, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', fontWeight: '600', marginTop: 16, marginBottom: 6 }}>{children}</Text>;
 }
 
-export function Button({ title, onPress, primary, disabled }: { title: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
+export function Button({ title, onPress, primary, disabled, testID }: { title: string; onPress: () => void; primary?: boolean; disabled?: boolean; testID?: string }) {
   const { colors } = useApp();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      testID={testID}
       accessibilityRole="button"
       style={({ pressed }) => ({
         minHeight: 40, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : pressed ? 0.8 : 1,

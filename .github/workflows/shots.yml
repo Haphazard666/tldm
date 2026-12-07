@@ -1,0 +1,61 @@
+# Store screenshots and a setup-wizard recording, from a demo build on an emulator.
+# Manual only: about 20-25 minutes against the free plan's 2,000 minutes/month.
+# Results go to the orphan "shots" branch (fetch with git); the artifact is kept 1 day.
+name: Shots
+on: workflow_dispatch
+concurrency: { group: shots, cancel-in-progress: true }
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci --legacy-peer-deps
+      - run: npx expo prebuild --platform android --no-install --clean
+        env: { CI: 1, EXPO_NO_TELEMETRY: 1 }
+      - name: Demo build (x86_64 for the emulator)
+        working-directory: android
+        env: { EXPO_PUBLIC_DEMO: 1 }
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../tldm-demo.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install Maestro
+        run: curl -fsSL https://get.maestro.mobile.dev | bash
+      - name: Run the flow on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel   # 1080x1920: inside Play's 2:1 screenshot limit
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: ./scripts/shots.sh
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          find shots-out -name '*.png' -exec cp {} out/ \; || true
+          find shots-out -name '*.mp4' -exec cp {} out/ \; || true
+          ls -la out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: tldm-shots, path: out, retention-days: 1 }
+      - name: Push to the shots branch
+        if: always()
+        run: |
+          cd out && [ -n "$(ls -A)" ] || exit 0
+          git init -q -b shots && git add . 
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Shots ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" shots
