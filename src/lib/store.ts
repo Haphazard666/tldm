@@ -45,6 +45,8 @@ export async function loadRecent(): Promise<RecentItem[]> {
   const raw = await AsyncStorage.getItem('recent');
   return raw ? JSON.parse(raw) : [];
 }
+export const clearRecent = () => AsyncStorage.removeItem('recent');
+
 export async function addRecent(item: RecentItem) {
   const list = [item, ...(await loadRecent()).filter((r) => r.id !== item.id)].slice(0, MAX_RECENT);
   await AsyncStorage.setItem('recent', JSON.stringify(list));

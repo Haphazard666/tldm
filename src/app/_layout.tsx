@@ -10,7 +10,8 @@ function Shell() {
   const router = useRouter();
   const { hasShareIntent } = useShareIntentContext();
   useEffect(() => {
-    if (hasShareIntent) router.push('/share');
+    // navigate (not push) so a repeated intent doesn't stack a second share screen
+    if (hasShareIntent) router.navigate('/share');
   }, [hasShareIntent, router]);
   return (
     <>

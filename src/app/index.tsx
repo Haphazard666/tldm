@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AppState as RNAppState, FlatList, Pressable, Text, View } from 'react-native';
+import { Alert, AppState as RNAppState, FlatList, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../components/AppState';
 import { Button, Card, Masthead } from '../components/ui';
@@ -14,7 +14,7 @@ function formatTimings(t: Timings): string {
 }
 
 export default function Home() {
-  const { recent, colors, account, keys, settings } = useApp();
+  const { recent, colors, account, keys, settings, clearAllRecent } = useApp();
   const router = useRouter();
   const setupNeeded = !account || settings.recipients.length === 0;
   const [notifOk, setNotifOk] = useState(true);
@@ -49,7 +49,12 @@ export default function Home() {
       <Card style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <Text style={{ color: colors.fg, fontSize: 17, fontWeight: '700' }}>Recent</Text>
-          <Button title="Settings" onPress={() => router.push('/settings')} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {recent.length ? (
+              <Button title="Clear" onPress={() => Alert.alert('Clear Recent?', 'This only clears the list on this phone. Sent emails stay in Gmail.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => clearAllRecent() }])} />
+            ) : null}
+            <Button title="Settings" onPress={() => router.push('/settings')} />
+          </View>
         </View>
         <FlatList
           data={recent}

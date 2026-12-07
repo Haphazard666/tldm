@@ -3,7 +3,7 @@
     "name": "TL;DM",
     "slug": "tldm",
     "scheme": "tldm",
-    "version": "0.1.7",
+    "version": "0.1.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "one.haphazard.tldm",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "backgroundColor": "#050807",
         "foregroundImage": "./assets/android-icon-foreground.png"

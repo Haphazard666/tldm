@@ -1,7 +1,7 @@
 // One place for settings, keys, Gmail account and the Recent list, shared by every screen.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
-import { DEFAULTS, loadKeys, loadRecent, loadSettings, saveKey, saveSettings, addRecent, type RecentItem, type Settings } from '../lib/store';
+import { DEFAULTS, loadKeys, loadRecent, loadSettings, saveKey, saveSettings, addRecent, clearRecent, type RecentItem, type Settings } from '../lib/store';
 import { configureGoogle, currentAccount } from '../lib/gmail';
 import type { Keys } from '../lib/pipeline';
 import type { Provider } from '../lib/ai';
@@ -17,6 +17,7 @@ type State = {
   setAccount: (a: string | null) => void;
   recent: RecentItem[];
   pushRecent: (r: RecentItem) => Promise<void>;
+  clearAllRecent: () => Promise<void>;
   colors: Palette;
 };
 const Ctx = createContext<State | null>(null);
@@ -58,10 +59,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setKeys(await loadKeys());
   }, []);
   const pushRecent = useCallback(async (r: RecentItem) => setRecent(await addRecent(r)), []);
+  const clearAllRecent = useCallback(async () => { await clearRecent(); setRecent([]); }, []);
 
   const dark = settings.appTheme === 'dark' || (settings.appTheme === 'auto' && scheme !== 'light');
   return (
-    <Ctx.Provider value={{ ready, settings, update, keys, setKey, account, setAccount, recent, pushRecent, colors: dark ? DARK : LIGHT }}>
+    <Ctx.Provider value={{ ready, settings, update, keys, setKey, account, setAccount, recent, pushRecent, clearAllRecent, colors: dark ? DARK : LIGHT }}>
       {children}
     </Ctx.Provider>
   );

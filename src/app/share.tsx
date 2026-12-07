@@ -39,6 +39,12 @@ export default function ShareScreen() {
     if (!ready || started.current) return;
     started.current = true;
     const share = toShare(shareIntent);
+    // A second share screen for an intent already taken gets nothing: leave quietly, and leave
+    // the "Sending" service to the screen that's doing the work.
+    if (!share.text && !share.url && !share.files?.length) {
+      router.replace('/');
+      return;
+    }
     resetShareIntent();
     (async () => {
       const r = await runShare(share, { prefs: settings, keys, readPage, readFileBase64, summarize, sendMail });

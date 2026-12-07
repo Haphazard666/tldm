@@ -19,15 +19,19 @@ export async function signIn(): Promise<string | null> {
   return isSuccessResponse(res) ? res.data.user.email : null;
 }
 
+// Google Sign-In rejects a second signInSilently while one is running, so share one call.
+let silentCall: ReturnType<typeof GoogleSignin.signInSilently> | null = null;
+const signInSilently = () => (silentCall ??= GoogleSignin.signInSilently().finally(() => { silentCall = null; }));
+
 export async function currentAccount(): Promise<string | null> {
-  const res = await GoogleSignin.signInSilently();
+  const res = await signInSilently();
   return res.type === 'success' ? res.data.user.email : null;
 }
 
 export const signOut = () => GoogleSignin.signOut();
 
 export async function sendMail(m: { to: string[]; subject: string; text: string; html: string; attachments?: Attachment[] }) {
-  const silent = await GoogleSignin.signInSilently();
+  const silent = await signInSilently();
   if (silent.type !== 'success') throw new Error('Not signed in to Gmail. Open TL;DM settings and connect Gmail.');
   const { accessToken } = await GoogleSignin.getTokens();
   const raw = buildMime(m);
