@@ -55,7 +55,8 @@ class SendService : Service() {
     const val EXTRA_TEXT = "text"
     private const val CHANNEL_WORK = "sending"
     private const val CHANNEL_RESULT = "results"
-    private const val CHANNEL_SENT = "sent"
+    // Channel importance is fixed once created, so the popup version needs a new id.
+    private const val CHANNEL_SENT = "sent_popup"
     private const val ID_WORK = 1001
 
     fun ensureChannels(ctx: Context) {
@@ -63,7 +64,8 @@ class SendService : Service() {
       val nm = ctx.getSystemService(NotificationManager::class.java)
       nm.createNotificationChannel(NotificationChannel(CHANNEL_WORK, "Sending", NotificationManager.IMPORTANCE_LOW))
       nm.createNotificationChannel(NotificationChannel(CHANNEL_RESULT, "Problems sending", NotificationManager.IMPORTANCE_DEFAULT))
-      nm.createNotificationChannel(NotificationChannel(CHANNEL_SENT, "Sent", NotificationManager.IMPORTANCE_LOW))
+      nm.deleteNotificationChannel("sent")
+      nm.createNotificationChannel(NotificationChannel(CHANNEL_SENT, "Sent", NotificationManager.IMPORTANCE_HIGH))
     }
 
     /** sent = quiet "Sent" channel with a check icon; otherwise the "Problems sending" channel. */
@@ -78,6 +80,7 @@ class SendService : Service() {
         .setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setAutoCancel(true)
+        .setPriority(if (sent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         .apply { if (pi != null) setContentIntent(pi) }
         .build()
       NotificationManagerCompat.from(ctx).notify((System.currentTimeMillis() % 100000).toInt(), n)
