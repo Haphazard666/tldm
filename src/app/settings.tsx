@@ -7,6 +7,7 @@ import { MODELS, PROVIDERS, PROVIDER_NAME, type Provider } from '../lib/ai';
 import { ADDRESS_RE } from '../lib/mime';
 import { signIn, signOut } from '../lib/gmail';
 import { appVersion } from '../lib/version';
+import { allowNotifications } from '../lib/notifyPermission';
 
 const STYLES = [{ value: 'tldr_bullets', label: 'TL;DR + bullets' }, { value: 'bullets', label: 'Bullets' }, { value: 'paragraph', label: 'Paragraph' }];
 const LENGTHS = [{ value: 'short', label: 'Short' }, { value: 'medium', label: 'Medium' }, { value: 'detailed', label: 'Detailed' }];
@@ -82,7 +83,7 @@ export default function SettingsScreen() {
 
         <Label>Notifications</Label>
         <Text style={{ color: colors.muted, marginBottom: 6 }}>Tell me when an email is sent. Problems always notify.</Text>
-        <Choice value={settings.notifySent ? 'on' : 'off'} onChange={(v) => update({ notifySent: v === 'on' })} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
+        <Choice value={settings.notifySent ? 'on' : 'off'} onChange={(v) => { update({ notifySent: v === 'on' }); if (v === 'on') allowNotifications(true); }} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
 
         <Label>Look</Label>
         <Text style={{ color: colors.muted, marginBottom: 6 }}>App theme</Text>

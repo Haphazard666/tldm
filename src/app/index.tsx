@@ -1,14 +1,24 @@
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState as RNAppState, FlatList, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../components/AppState';
 import { Button, Card, Masthead } from '../components/ui';
 import { STATUS } from '../components/theme';
 import { appVersion } from '../lib/version';
+import { allowNotifications, notificationsAllowed } from '../lib/notifyPermission';
 
 export default function Home() {
   const { recent, colors, account, keys, settings } = useApp();
   const router = useRouter();
   const setupNeeded = !account || settings.recipients.length === 0;
+  const [notifOk, setNotifOk] = useState(true);
+  useEffect(() => {
+    const check = () => notificationsAllowed().then(setNotifOk);
+    // Ask on first open after setup; re-check when coming back from system settings.
+    if (!setupNeeded) notificationsAllowed().then((ok) => (ok ? setNotifOk(true) : allowNotifications().then(setNotifOk)));
+    const sub = RNAppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => sub.remove();
+  }, [setupNeeded]);
   return (
     <View style={{ flex: 1, padding: 16, paddingTop: 48 }}>
       <Masthead />
@@ -18,6 +28,15 @@ export default function Home() {
           <Text style={{ color: colors.fg, marginTop: 6 }}>Connect Gmail and add who gets the emails. {Object.values(keys).some(Boolean) ? '' : 'Add an AI key (Claude, Gemini, OpenAI or Grok) for summaries.'}</Text>
           <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
             <Button primary title="Open settings" onPress={() => router.push('/settings')} />
+          </View>
+        </Card>
+      ) : null}
+      {!setupNeeded && !notifOk ? (
+        <Card style={{ borderColor: colors.warn }}>
+          <Text style={{ color: colors.warn, fontWeight: '700' }}>! Notifications are off</Text>
+          <Text style={{ color: colors.fg, marginTop: 6 }}>TL;DM can't tell you when an email is sent or a share fails.</Text>
+          <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+            <Button primary title="Allow notifications" onPress={() => allowNotifications(true).then(setNotifOk)} />
           </View>
         </Card>
       ) : null}
