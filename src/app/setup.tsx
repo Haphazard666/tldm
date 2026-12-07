@@ -202,7 +202,7 @@ export default function Setup() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 }}>
           {(['gemini', 'claude', 'openai', 'xai'] as Provider[]).filter((p) => p !== provider).map((p) => (
             <Pressable key={p} onPress={() => { setProvider(p); setKeyMsg(null); }} accessibilityRole="button" hitSlop={8}>
-              <Text style={{ color: colors.fg, textDecorationLine: 'underline' }}>I have a {PROVIDER_NAME[p]} key</Text>
+              <Text style={{ color: colors.fg, textDecorationLine: 'underline' }}>I have {p === 'openai' ? 'an' : 'a'} {PROVIDER_NAME[p]} key</Text>
             </Pressable>
           ))}
         </View>
