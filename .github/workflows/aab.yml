@@ -1,0 +1,62 @@
+# Builds the Play Store bundle (AAB), signed with the upload key. Manual run only:
+# about 15-20 minutes against the free plan's 2,000 minutes/month.
+# Secrets: TLDM_UPLOAD_KEYSTORE_B64 (base64 of the .jks), TLDM_UPLOAD_PASSWORD.
+# The bundle goes to the orphan "aab" branch (newest only) and a 1-day artifact,
+# far under the 0.5 GB storage cap.
+name: AAB
+on:
+  workflow_dispatch:
+concurrency: { group: aab, cancel-in-progress: true }
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check the signing secrets
+        env:
+          KS: ${{ secrets.TLDM_UPLOAD_KEYSTORE_B64 }}
+          PW: ${{ secrets.TLDM_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then echo "::error::Add TLDM_UPLOAD_KEYSTORE_B64 and TLDM_UPLOAD_PASSWORD under Settings > Secrets and variables > Actions"; exit 1; fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install --clean
+        env: { CI: 1, EXPO_NO_TELEMETRY: 1 }
+      - run: python3 tools/sign-release.py
+      - name: Write the keystore
+        env: { KS: "${{ secrets.TLDM_UPLOAD_KEYSTORE_B64 }}" }
+        run: echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - name: Gradle bundleRelease
+        working-directory: android
+        env:
+          TLDM_UPLOAD_STORE_FILE: ${{ runner.temp }}/upload.jks
+          TLDM_UPLOAD_PASSWORD: ${{ secrets.TLDM_UPLOAD_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Check the signature and name the bundle
+        run: |
+          rm -f "$RUNNER_TEMP/upload.jks"
+          f=android/app/build/outputs/bundle/release/app-release.aab
+          keytool -printcert -jarfile "$f" | grep -E "Owner|SHA1"
+          v=$(node -p "require('./app.json').expo.version")
+          mv "$f" "tldm-$v-${GITHUB_SHA::7}.aab"
+          ls -la *.aab
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tldm-aab
+          path: tldm-*.aab
+          retention-days: 1
+          compression-level: 0
+      - name: Push to the aab branch
+        run: |
+          mkdir out && cp tldm-*.aab out/tldm.aab && cd out
+          git init -q -b aab && git add tldm.aab
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "AAB ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" aab
