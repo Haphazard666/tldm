@@ -5,7 +5,13 @@ import { useApp } from '../components/AppState';
 import { Button, Card, Masthead } from '../components/ui';
 import { STATUS } from '../components/theme';
 import { appVersion } from '../lib/version';
+import type { Timings } from '../lib/pipeline';
 import { allowNotifications, notificationsAllowed } from '../lib/notifyPermission';
+
+const secs = (ms?: number) => (ms == null ? null : `${(ms / 1000).toFixed(1)}s`);
+function formatTimings(t: Timings): string {
+  return [['page', t.page], ['AI', t.ai], ['mail', t.mail], ['total', t.total]].filter(([, v]) => v != null).map(([k, v]) => `${k} ${secs(v as number)}`).join(' · ');
+}
 
 export default function Home() {
   const { recent, colors, account, keys, settings } = useApp();
@@ -58,6 +64,7 @@ export default function Home() {
                   <Text style={{ color: colors.fg }} numberOfLines={2}>{item.title}</Text>
                   <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{s.label} · {new Date(item.at).toLocaleString()}</Text>
                   {item.note ? <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{item.note}</Text> : null}
+                  {item.timings ? <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2, fontFamily: 'monospace' }}>{formatTimings(item.timings)}</Text> : null}
                 </View>
               </View>
             );

@@ -10,18 +10,28 @@ import type { Page } from '../lib/pipeline';
 const TIMEOUT_MS = 25_000;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
-// Runs inside the page. Waits a moment for script-rendered pages, then reports once.
-const EXTRACT = `
+// Runs inside the page, once. Starts 1.2 s after the HTML is parsed (DOMContentLoaded), so it
+// doesn't wait for ads and trackers; the full-load hook below is a fallback for pages that
+// finish loading sooner. Whichever comes first reports.
+const EXTRACT_FN = `
 ${READABILITY_JS}
-(function () {
+window.__tldmExtract = function () {
+  if (window.__tldmDone) return;
+  window.__tldmDone = true;
   function done(msg) { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
-  setTimeout(function () {
-    try {
-      var readerable = typeof isProbablyReaderable === 'function' ? isProbablyReaderable(document) : true;
-      var art = new Readability(document.cloneNode(true)).parse();
-      done({ ok: true, isArticle: !!(readerable && art && art.textContent), title: (art && art.title) || document.title, text: art ? art.textContent.replace(/\\n{3,}/g, '\\n\\n').trim() : '', lang: document.documentElement.lang || (art && art.lang) || '' });
-    } catch (e) { done({ ok: false, error: String(e && e.message || e) }); }
-  }, 1500);
+  try {
+    var readerable = typeof isProbablyReaderable === 'function' ? isProbablyReaderable(document) : true;
+    var art = new Readability(document.cloneNode(true)).parse();
+    done({ ok: true, isArticle: !!(readerable && art && art.textContent), title: (art && art.title) || document.title, text: art ? art.textContent.replace(/\\n{3,}/g, '\\n\\n').trim() : '', lang: document.documentElement.lang || (art && art.lang) || '' });
+  } catch (e) { done({ ok: false, error: String(e && e.message || e) }); }
+};`;
+const EARLY = `${EXTRACT_FN}
+document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { window.__tldmExtract(); }, 1200); });
+true;`;
+const ON_LOAD = `(function () {
+  if (window.__tldmExtract) { setTimeout(function () { window.__tldmExtract(); }, 300); return; }
+  ${EXTRACT_FN}
+  setTimeout(function () { window.__tldmExtract(); }, 1500);
 })();
 true;`;
 
@@ -88,7 +98,8 @@ export function PageReaderProvider({ children }: { children: ReactNode }) {
           <WebView
             key={job.key}
             source={{ uri: job.url }}
-            injectedJavaScript={EXTRACT}
+            injectedJavaScriptBeforeContentLoaded={EARLY}
+            injectedJavaScript={ON_LOAD}
             onMessage={onMessage}
             onHttpError={(e) => finish((p) => p.reject(new Error(`the site answered ${e.nativeEvent.statusCode}`)))}
             onError={(e) => finish((p) => p.reject(new Error(e.nativeEvent.description || 'the page failed to load')))}

@@ -26,6 +26,7 @@ export default function ShareScreen() {
   const router = useRouter();
   const [result, setResult] = useState<Result | null>(null);
   const started = useRef(false);
+  const openedAt = useRef(Date.now());
   const sending = useRef(false);
 
   // Get out of the way at once, before settings even load.
@@ -41,6 +42,7 @@ export default function ShareScreen() {
     resetShareIntent();
     (async () => {
       const r = await runShare(share, { prefs: settings, keys, readPage, readFileBase64, summarize, sendMail });
+      r.timings = { ...r.timings, total: Date.now() - openedAt.current };
       setResult(r);
       await pushRecent({ ...r, id: String(Date.now()), at: Date.now(), share });
       if (sending.current) {

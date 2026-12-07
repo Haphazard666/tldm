@@ -8,7 +8,9 @@ import type { Attachment } from './mime.ts';
 export type SharedFile = { path: string; mimeType: string; fileName: string; size?: number | null };
 export type Share = { text?: string | null; url?: string | null; title?: string | null; files?: SharedFile[] | null };
 export type Status = 'sent' | 'sent_plain' | 'sent_fallback' | 'failed';
-export type Result = { status: Status; kind: string; title: string; url?: string; note?: string };
+/** Milliseconds per step, shown in Recent so slow sends can be traced. */
+export type Timings = { page?: number; ai?: number; mail?: number; total?: number };
+export type Result = { status: Status; kind: string; title: string; url?: string; note?: string; timings?: Timings };
 
 export type Prefs = {
   recipients: string[];
@@ -45,7 +47,17 @@ export function chooseProvider(prefs: Prefs, keys: Keys, needs?: 'youtube' | 'pd
 
 const modelFor = (prefs: Prefs, provider: Provider) => (MODELS[provider].includes(prefs.model) ? prefs.model : MODELS[provider][0]);
 
-export async function runShare(share: Share, d: Deps): Promise<Result> {
+export async function runShare(share: Share, deps: Deps): Promise<Result> {
+  const timings: Timings = {};
+  const timed = <A extends unknown[], R>(step: keyof Timings, fn: (...a: A) => Promise<R>) => async (...a: A) => {
+    const t = Date.now();
+    try {
+      return await fn(...a);
+    } finally {
+      timings[step] = (timings[step] ?? 0) + Date.now() - t;
+    }
+  };
+  const d: Deps = { ...deps, readPage: timed('page', deps.readPage), summarize: timed('ai', deps.summarize), sendMail: timed('mail', deps.sendMail) };
   const { prefs, keys } = d;
   const files = (share.files ?? []).filter((f) => f?.path);
   const base = normalizeShare({ url: share.url ?? '', text: share.text ?? '', title: share.title ?? '' });
@@ -172,8 +184,8 @@ export async function runShare(share: Share, d: Deps): Promise<Result> {
     const email = composeEmail({ title, url: base.url || undefined, summary, body, note, meta, assetBase: ASSET_BASE, theme: prefs.emailTheme });
     const subject = `${prefs.subjectPrefix ?? ''}${title}`.slice(0, 200);
     await d.sendMail({ to: prefs.recipients, subject, text: email.text, html: email.html, attachments });
-    return { status, kind, title, url: base.url || undefined, note };
+    return { status, kind, title, url: base.url || undefined, note, timings };
   } catch (e) {
-    return { status: 'failed', kind, title, url: base.url || undefined, note: `Email not sent: ${(e as Error).message}` };
+    return { status: 'failed', kind, title, url: base.url || undefined, note: `Email not sent: ${(e as Error).message}`, timings };
   }
 }

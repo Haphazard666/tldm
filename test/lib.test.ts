@@ -138,3 +138,17 @@ test('OpenAI and Grok use Chat Completions with a bearer key', async () => {
   await assert.rejects(summarize({ provider: 'xai', apiKey: 'k', model: 'm', style: 'bullets', length: 'short', language: 'auto', text: 'hi', fetchImpl: bad as any }), /Grok rejected your API key/);
   await assert.rejects(summarize({ provider: 'openai', apiKey: 'k', model: 'm', style: 'bullets', length: 'short', language: 'auto', attachment: { kind: 'pdf', data: 'x' }, fetchImpl: bad as any }), /can't read PDFs/);
 });
+
+test('runShare records how long each step took', async () => {
+  const slow = (ms: number, v: any) => () => new Promise((r) => setTimeout(() => r(v), ms));
+  const d: Deps = {
+    prefs, keys: { claude: 'k' },
+    readPage: slow(30, { isArticle: true, title: 'T', text: 'word '.repeat(400) }) as any,
+    readFileBase64: async () => '',
+    summarize: slow(20, 'Summary.') as any,
+    sendMail: slow(10, undefined) as any,
+  };
+  const r = await runShare({ url: 'https://example.com/a' }, d);
+  assert.equal(r.status, 'sent');
+  assert.ok(r.timings!.page! >= 25 && r.timings!.ai! >= 15 && r.timings!.mail! >= 5, JSON.stringify(r.timings));
+});
