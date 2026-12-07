@@ -98,7 +98,7 @@ export default function Setup() {
     await setKey(provider, key);
     update({ provider, model: MODELS[provider][0] });
     // Don't leave the key sitting on the clipboard for other apps.
-    Clipboard.setStringAsync('').catch(() => null);
+    if (!DEMO) Clipboard.setStringAsync('').catch(() => null);
     setKeyMsg({ ok: true, text: `✓ Key works. Summaries will use ${PROVIDER_NAME[provider]}.` });
   };
 
