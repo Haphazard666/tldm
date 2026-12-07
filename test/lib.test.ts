@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMime, encodeHeader, utf8Base64 } from '../src/lib/mime.ts';
 import { runShare, chooseProvider, type Deps, type Prefs } from '../src/lib/pipeline.ts';
-import { summarize } from '../src/lib/ai.ts';
+import { summarize, checkKey } from '../src/lib/ai.ts';
 
 const prefs: Prefs = { recipients: ['me@example.com'], subjectPrefix: 'TL;DM: ', provider: 'claude', model: '', style: 'tldr_bullets', length: 'short', language: 'auto', emailTheme: 'dark' };
 const LONG = 'word '.repeat(200);
@@ -151,4 +151,22 @@ test('runShare records how long each step took', async () => {
   const r = await runShare({ url: 'https://example.com/a' }, d);
   assert.equal(r.status, 'sent');
   assert.ok(r.timings!.page! >= 25 && r.timings!.ai! >= 15 && r.timings!.mail! >= 5, JSON.stringify(r.timings));
+});
+
+test('checkKey uses free model lists and maps a bad key', async () => {
+  const seen: { url: string; headers: Record<string, string> }[] = [];
+  const ok = (async (url: string, init: { headers: Record<string, string> }) => { seen.push({ url, headers: init.headers }); return new Response('{}', { status: 200 }); }) as unknown as typeof fetch;
+  assert.equal(await checkKey('gemini', ' AIza123 ', ok), null);
+  assert.match(seen[0].url, /generativelanguage\.googleapis\.com\/v1beta\/models/);
+  assert.equal(seen[0].headers['x-goog-api-key'], 'AIza123');
+  assert.equal(await checkKey('claude', 'sk-ant', ok), null);
+  assert.equal(seen[1].headers['x-api-key'], 'sk-ant');
+  assert.equal(await checkKey('xai', 'xai-1', ok), null);
+  assert.equal(seen[2].url, 'https://api.x.ai/v1/models');
+  assert.equal(seen[2].headers.authorization, 'Bearer xai-1');
+  const bad = (async () => new Response('{}', { status: 400 })) as unknown as typeof fetch;
+  assert.match((await checkKey('gemini', 'nope', bad))!, /rejected that key/);
+  assert.match((await checkKey('openai', '', ok))!, /Paste a key/);
+  const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
+  assert.match((await checkKey('openai', 'sk', down))!, /Couldn't reach OpenAI/);
 });

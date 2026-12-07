@@ -115,3 +115,32 @@ function describe(name: string, status: number, detail?: unknown): string {
   if (status === 529 || status === 503) return `${name} is overloaded. Try again shortly.`;
   return `${name} returned an error (${status})${typeof detail === 'string' && detail ? `: ${detail.slice(0, 120)}` : ''}.`;
 }
+
+/** Where to make a key, opened straight from the setup wizard. */
+export const KEY_PAGE: Record<Provider, string> = {
+  gemini: 'https://aistudio.google.com/apikey',
+  claude: 'https://console.anthropic.com/settings/keys',
+  openai: 'https://platform.openai.com/api-keys',
+  xai: 'https://console.x.ai',
+};
+
+/** Checks a key with the provider's free model list. Returns null when it works, else a message. */
+export async function checkKey(provider: Provider, key: string, fetchImpl?: typeof fetch): Promise<string | null> {
+  const f = fetchImpl ?? fetch;
+  const k = key.trim();
+  if (!k) return 'Paste a key first.';
+  const name = PROVIDER_NAME[provider];
+  const req: [string, Record<string, string>] =
+    provider === 'claude' ? ['https://api.anthropic.com/v1/models?limit=1', { 'x-api-key': k, 'anthropic-version': '2023-06-01' }]
+    : provider === 'gemini' ? ['https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { 'x-goog-api-key': k }]
+    : [`${CHAT_BASE[provider]}/models`, { authorization: `Bearer ${k}` }];
+  try {
+    const res = await f(req[0], { headers: req[1] });
+    if (res.ok) return null;
+    // Gemini answers a bad key with 400 API_KEY_INVALID.
+    if (res.status === 400 || res.status === 401 || res.status === 403) return `${name} rejected that key. Make sure you copied the whole key.`;
+    return describe(name, res.status);
+  } catch {
+    return `Couldn't reach ${name}. Check your connection and try again.`;
+  }
+}

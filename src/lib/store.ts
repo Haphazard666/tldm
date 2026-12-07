@@ -7,7 +7,7 @@ import type { Keys, Prefs, Result } from './pipeline';
 import { PROVIDERS, type Provider } from './ai';
 
 export type AppTheme = 'auto' | 'dark' | 'light';
-export type Settings = Prefs & { appTheme: AppTheme; notifySent: boolean };
+export type Settings = Prefs & { appTheme: AppTheme; notifySent: boolean; setupDone: boolean };
 
 export const DEFAULTS: Settings = {
   recipients: [],
@@ -20,6 +20,7 @@ export const DEFAULTS: Settings = {
   emailTheme: 'dark',
   appTheme: 'auto',
   notifySent: true,
+  setupDone: false,
 };
 
 export async function loadSettings(): Promise<Settings> {

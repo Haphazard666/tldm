@@ -14,17 +14,22 @@ function formatTimings(t: Timings): string {
 }
 
 export default function Home() {
-  const { recent, colors, account, keys, settings, clearAllRecent } = useApp();
+  const { ready, recent, colors, account, keys, settings, clearAllRecent } = useApp();
   const router = useRouter();
   const setupNeeded = !account || settings.recipients.length === 0;
   const [notifOk, setNotifOk] = useState(true);
+  // Brand-new install: go straight to the wizard. Phones set up before it existed are left alone.
+  const fresh = ready && !settings.setupDone && !account && !settings.recipients.length && !recent.length && !Object.values(keys).some(Boolean);
+  useEffect(() => {
+    if (fresh) router.push('/setup');
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const check = () => notificationsAllowed().then(setNotifOk);
     // Ask on first open after setup; re-check when coming back from system settings.
-    if (!setupNeeded) notificationsAllowed().then((ok) => (ok ? setNotifOk(true) : allowNotifications().then(setNotifOk)));
+    if (!setupNeeded && settings.notifySent) notificationsAllowed().then((ok) => (ok ? setNotifOk(true) : allowNotifications().then(setNotifOk)));
     const sub = RNAppState.addEventListener('change', (s) => s === 'active' && check());
     return () => sub.remove();
-  }, [setupNeeded]);
+  }, [setupNeeded, settings.notifySent]);
   return (
     <View style={{ flex: 1, padding: 16, paddingTop: 48 }}>
       <Masthead />
@@ -33,7 +38,7 @@ export default function Home() {
           <Text style={{ color: colors.warn, fontWeight: '700' }}>! Finish setup</Text>
           <Text style={{ color: colors.fg, marginTop: 6 }}>Connect Gmail and add who gets the emails. {Object.values(keys).some(Boolean) ? '' : 'Add an AI key (Claude, Gemini, OpenAI or Grok) for summaries.'}</Text>
           <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
-            <Button primary title="Open settings" onPress={() => router.push('/settings')} />
+            <Button primary title="Finish setup" onPress={() => router.push('/setup')} />
           </View>
         </Card>
       ) : null}

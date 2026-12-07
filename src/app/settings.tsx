@@ -113,6 +113,9 @@ export default function SettingsScreen() {
         <Choice value={settings.language} onChange={(v) => update({ language: v })} options={LANGUAGES} />
         <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12 }}>YouTube videos need a Gemini key, and PDFs a Claude or Gemini key. Everything goes only to the provider you pick (or your other key if it can't), using your key.</Text>
 
+        <Label>Setup</Label>
+        <View style={{ alignSelf: 'flex-start' }}><Button title="Run setup again" onPress={() => router.push('/setup')} /></View>
+
         <Label>About</Label>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <Text style={{ color: colors.muted, fontFamily: 'monospace', flex: 1 }}>TL;DM {appVersion().label}</Text>
