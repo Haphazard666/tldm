@@ -1,5 +1,6 @@
 // Opened by the share sheet. Hands the phone straight back to the app you shared from and
-// finishes in the background under a short foreground service. Only problems notify.
+// finishes in the background under a short foreground service. Problems always notify;
+// successful sends notify too unless turned off in Settings.
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 import { moveToBack, notify, startSending, stopSending } from '../../modules/tldm-background';
@@ -46,6 +47,7 @@ export default function ShareScreen() {
         stopSending();
         if (r.status === 'failed') notify('✕ TL;DM: not sent', `${r.title}. ${r.note ?? ''}`.trim());
         else if (r.status === 'sent_fallback') notify('! TL;DM: sent without summary', `${r.title}. ${r.note ?? ''}`.trim());
+        else if (settings.notifySent) notify(r.status === 'sent' ? '✓ TL;DM: sent' : '✓ TL;DM: sent as is', r.title, 'sent');
         router.replace('/');
       } else if (r.status !== 'failed') {
         setTimeout(() => BackHandler.exitApp(), 1800);

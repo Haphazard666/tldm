@@ -3,7 +3,7 @@
 Share an article, PDF, YouTube video, text or file to TL;DM on Android and it lands in your inbox:
 summarized when that makes sense, sent as-is when it doesn't. A Haphazard thing.
 
-- **Your keys, your mail.** You bring a Claude or Gemini API key (stored in the Android Keystore) and
+- **Your keys, your mail.** You bring a Claude, Gemini, OpenAI or Grok API key (stored in the Android Keystore) and
   TL;DM sends from your own Gmail with the send-only permission. There is no server.
 - **Pages are read on the phone** in a hidden WebView with Mozilla Readability, so sites you're
   logged in to work.

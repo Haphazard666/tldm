@@ -55,6 +55,7 @@ class SendService : Service() {
     const val EXTRA_TEXT = "text"
     private const val CHANNEL_WORK = "sending"
     private const val CHANNEL_RESULT = "results"
+    private const val CHANNEL_SENT = "sent"
     private const val ID_WORK = 1001
 
     fun ensureChannels(ctx: Context) {
@@ -62,15 +63,17 @@ class SendService : Service() {
       val nm = ctx.getSystemService(NotificationManager::class.java)
       nm.createNotificationChannel(NotificationChannel(CHANNEL_WORK, "Sending", NotificationManager.IMPORTANCE_LOW))
       nm.createNotificationChannel(NotificationChannel(CHANNEL_RESULT, "Problems sending", NotificationManager.IMPORTANCE_DEFAULT))
+      nm.createNotificationChannel(NotificationChannel(CHANNEL_SENT, "Sent", NotificationManager.IMPORTANCE_LOW))
     }
 
-    fun notifyResult(ctx: Context, title: String, text: String): Boolean {
+    /** sent = quiet "Sent" channel with a check icon; otherwise the "Problems sending" channel. */
+    fun notifyResult(ctx: Context, title: String, text: String, sent: Boolean = false): Boolean {
       if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
       ensureChannels(ctx)
       val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
       val pi = open?.let { android.app.PendingIntent.getActivity(ctx, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE) }
-      val n = NotificationCompat.Builder(ctx, CHANNEL_RESULT)
-        .setSmallIcon(android.R.drawable.stat_notify_error)
+      val n = NotificationCompat.Builder(ctx, if (sent) CHANNEL_SENT else CHANNEL_RESULT)
+        .setSmallIcon(if (sent) android.R.drawable.stat_sys_upload_done else android.R.drawable.stat_notify_error)
         .setContentTitle(title)
         .setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))

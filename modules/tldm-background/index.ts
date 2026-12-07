@@ -7,11 +7,12 @@ type Native = {
   moveToBack(): boolean;
   startSending(text: string): boolean;
   stopSending(): boolean;
-  notify(title: string, text: string): boolean;
+  notify(title: string, text: string, kind: string): boolean;
 };
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('TldmBackground') : null;
 
 export const moveToBack = () => native?.moveToBack() ?? false;
 export const startSending = (text: string) => native?.startSending(text) ?? false;
 export const stopSending = () => native?.stopSending() ?? false;
-export const notify = (title: string, text: string) => native?.notify(title, text) ?? false;
+export type NoticeKind = 'sent' | 'problem';
+export const notify = (title: string, text: string, kind: NoticeKind = 'problem') => native?.notify(title, text, kind) ?? false;

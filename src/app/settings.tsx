@@ -3,7 +3,7 @@ import { Alert, PermissionsAndroid, Platform, ScrollView, Text, TextInput, View 
 import { useRouter } from 'expo-router';
 import { useApp } from '../components/AppState';
 import { Button, Card, Choice, Label, Masthead } from '../components/ui';
-import { MODELS, type Provider } from '../lib/ai';
+import { MODELS, PROVIDERS, PROVIDER_NAME, type Provider } from '../lib/ai';
 import { ADDRESS_RE } from '../lib/mime';
 import { signIn, signOut } from '../lib/gmail';
 import { appVersion } from '../lib/version';
@@ -14,13 +14,15 @@ const LANGUAGES = [{ value: 'auto', label: 'Same as the content' }, { value: 'en
 const KEY_HELP: Record<Provider, string> = {
   claude: 'console.anthropic.com → Settings → API keys → Create key',
   gemini: 'aistudio.google.com → Get API key → Create API key',
+  openai: 'platform.openai.com → API keys → Create new secret key',
+  xai: 'console.x.ai → API Keys → Create API key',
 };
 
 export default function SettingsScreen() {
   const { settings, update, keys, setKey, account, setAccount, colors } = useApp();
   const router = useRouter();
   const [recipients, setRecipients] = useState(settings.recipients.join(', '));
-  const [keyDraft, setKeyDraft] = useState<Record<Provider, string>>({ claude: '', gemini: '' });
+  const [keyDraft, setKeyDraft] = useState<Record<Provider, string>>({ claude: '', gemini: '', openai: '', xai: '' });
   const input = { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.field, color: colors.fg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15 } as const;
 
   const saveRecipients = () => {
@@ -78,6 +80,10 @@ export default function SettingsScreen() {
         <Label>Subject starts with</Label>
         <TextInput style={input} value={settings.subjectPrefix} onChangeText={(v) => update({ subjectPrefix: v.slice(0, 40) })} />
 
+        <Label>Notifications</Label>
+        <Text style={{ color: colors.muted, marginBottom: 6 }}>Tell me when an email is sent. Problems always notify.</Text>
+        <Choice value={settings.notifySent ? 'on' : 'off'} onChange={(v) => update({ notifySent: v === 'on' })} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
+
         <Label>Look</Label>
         <Text style={{ color: colors.muted, marginBottom: 6 }}>App theme</Text>
         <Choice value={settings.appTheme} onChange={(v) => update({ appTheme: v })} options={[{ value: 'auto', label: 'Auto' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
@@ -85,10 +91,10 @@ export default function SettingsScreen() {
         <Choice value={settings.emailTheme} onChange={(v) => update({ emailTheme: v })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
 
         <Label>Summaries</Label>
-        <Choice value={settings.provider} onChange={(v) => update({ provider: v, model: '' })} options={[{ value: 'claude', label: 'Claude' }, { value: 'gemini', label: 'Gemini' }]} />
-        {(['claude', 'gemini'] as Provider[]).map((p) => (
+        <Choice value={settings.provider} onChange={(v) => update({ provider: v, model: '' })} options={PROVIDERS.map((p) => ({ value: p, label: PROVIDER_NAME[p] }))} />
+        {PROVIDERS.map((p) => (
           <View key={p} style={{ marginTop: 12 }}>
-            <Text style={{ color: colors.fg, fontWeight: '600' }}>{p === 'claude' ? 'Claude' : 'Gemini'} API key {keys[p] ? <Text style={{ color: colors.ok }}>✓ saved</Text> : null}</Text>
+            <Text style={{ color: colors.fg, fontWeight: '600' }}>{PROVIDER_NAME[p]} API key {keys[p] ? <Text style={{ color: colors.ok }}>✓ saved</Text> : null}</Text>
             <Text style={{ color: colors.muted, fontSize: 12, marginVertical: 4 }}>{KEY_HELP[p]}. Stored encrypted on this phone only.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput style={[input, { flex: 1 }]} value={keyDraft[p]} onChangeText={(v) => setKeyDraft({ ...keyDraft, [p]: v })} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder={keys[p] ? '•••••••• (saved)' : 'Paste key'} placeholderTextColor={colors.muted} />
@@ -104,7 +110,7 @@ export default function SettingsScreen() {
         <Choice value={settings.length} onChange={(v) => update({ length: v })} options={LENGTHS} />
         <Text style={{ color: colors.muted, marginVertical: 6 }}>Language</Text>
         <Choice value={settings.language} onChange={(v) => update({ language: v })} options={LANGUAGES} />
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12 }}>YouTube videos need a Gemini key. Pages, text and PDFs go only to the provider you pick, using your key.</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12 }}>YouTube videos need a Gemini key, and PDFs a Claude or Gemini key. Everything goes only to the provider you pick (or your other key if it can't), using your key.</Text>
 
         <Label>About</Label>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

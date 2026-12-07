@@ -82,7 +82,7 @@ test('short note sent as-is; long text summarized; no key → note; mail failure
   ({ d, calls } = deps());
   assert.equal((await runShare({ text: LONG }, d)).status, 'sent');
   ({ d } = deps({ keys: {} }));
-  assert.match((await runShare({ text: LONG }, d)).note!, /add a Claude or Gemini key/);
+  assert.match((await runShare({ text: LONG }, d)).note!, /add an AI key/);
   ({ d } = deps({ sendMail: async () => { throw new Error('401'); } }));
   assert.equal((await runShare({ text: 'x' }, d)).status, 'failed');
   ({ d } = deps({ summarize: async () => { throw new Error('boom'); } }));
@@ -109,4 +109,32 @@ test('a link that is a PDF is summarized as a document', async () => {
   const r = await runShare({ url: 'https://example.com/paper.pdf' }, d);
   assert.equal(r.kind, 'pdf');
   assert.equal(calls[0].attachment.kind, 'pdf');
+});
+
+test('PDFs and videos pick a provider that can read them', () => {
+  const p = { ...prefs, provider: 'openai' as const };
+  assert.equal(chooseProvider(p, { openai: 'o', claude: 'c' }), 'openai');
+  assert.equal(chooseProvider(p, { openai: 'o', claude: 'c' }, 'pdf'), 'claude');
+  assert.equal(chooseProvider(p, { openai: 'o', xai: 'x' }, 'pdf'), null);
+  assert.equal(chooseProvider(p, { xai: 'x' }), 'xai');
+  assert.equal(chooseProvider(p, { xai: 'x' }, 'youtube'), null);
+});
+
+test('OpenAI and Grok use Chat Completions with a bearer key', async () => {
+  for (const [provider, host] of [['openai', 'api.openai.com'], ['xai', 'api.x.ai']] as const) {
+    let seen: any;
+    const ok = async (url: string, init: any) => {
+      seen = { url, init, body: JSON.parse(init.body) };
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: ' Short. ' } }] }) };
+    };
+    const out = await summarize({ provider, apiKey: 'k', model: 'm', style: 'bullets', length: 'short', language: 'auto', text: 'hi', fetchImpl: ok as any });
+    assert.equal(out, 'Short.');
+    assert.equal(seen.url, `https://${host}/v1/chat/completions`);
+    assert.equal(seen.init.headers.authorization, 'Bearer k');
+    assert.equal(seen.body.messages[0].role, 'system');
+    assert.ok(provider === 'openai' ? seen.body.max_completion_tokens : seen.body.max_tokens);
+  }
+  const bad = async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'no' } }) });
+  await assert.rejects(summarize({ provider: 'xai', apiKey: 'k', model: 'm', style: 'bullets', length: 'short', language: 'auto', text: 'hi', fetchImpl: bad as any }), /Grok rejected your API key/);
+  await assert.rejects(summarize({ provider: 'openai', apiKey: 'k', model: 'm', style: 'bullets', length: 'short', language: 'auto', attachment: { kind: 'pdf', data: 'x' }, fetchImpl: bad as any }), /can't read PDFs/);
 });

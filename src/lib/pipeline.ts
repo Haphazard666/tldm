@@ -2,7 +2,7 @@
 // side effects, so node:test can run it without a phone. Mirrors the proxy's share pipeline.
 import { normalizeShare, classifyShare, isPdf, MIN_SUMMARY_CHARS } from '../shared/classify.js';
 import { composeEmail } from '../shared/emailhtml.js';
-import { MODELS, type Provider, type SummaryOptions } from './ai.ts';
+import { MODELS, PROVIDERS, READS_PDF, type Provider, type SummaryOptions } from './ai.ts';
 import type { Attachment } from './mime.ts';
 
 export type SharedFile = { path: string; mimeType: string; fileName: string; size?: number | null };
@@ -36,11 +36,11 @@ export type Deps = {
 export const ASSET_BASE = 'https://tldm.haphazard.one';
 export const MAX_ATTACH_BYTES = 20 * 1024 * 1024;
 
-export function chooseProvider(prefs: Prefs, keys: Keys, needs?: 'youtube'): Provider | null {
+/** The preferred provider if it has a key and can do the job, else the first other one that can. */
+export function chooseProvider(prefs: Prefs, keys: Keys, needs?: 'youtube' | 'pdf'): Provider | null {
   if (needs === 'youtube') return keys.gemini ? 'gemini' : null;
-  if (keys[prefs.provider]) return prefs.provider;
-  const other: Provider = prefs.provider === 'claude' ? 'gemini' : 'claude';
-  return keys[other] ? other : null;
+  const order = [prefs.provider, ...PROVIDERS.filter((p) => p !== prefs.provider)];
+  return order.find((p) => keys[p] && (needs !== 'pdf' || READS_PDF.includes(p))) ?? null;
 }
 
 const modelFor = (prefs: Prefs, provider: Provider) => (MODELS[provider].includes(prefs.model) ? prefs.model : MODELS[provider][0]);
@@ -61,7 +61,9 @@ export async function runShare(share: Share, d: Deps): Promise<Result> {
     meta = `${provider} · ${modelFor(prefs, provider)}`;
     return d.summarize({ provider, apiKey: keys[provider]!, model: modelFor(prefs, provider), style: prefs.style, length: prefs.length, language: prefs.language, ...extra });
   };
-  const noKey = 'Not summarized: add a Claude or Gemini key in TL;DM settings.';
+  const noKey = 'Not summarized: add an AI key (Claude, Gemini, OpenAI or Grok) in TL;DM settings.';
+  const hasAnyKey = PROVIDERS.some((p) => keys[p]);
+  const noPdfKey = () => (hasAnyKey ? 'Not summarized: PDFs need a Claude or Gemini key.' : noKey);
 
   try {
     if (kind === 'empty') throw new Error('Nothing to send.');
@@ -78,10 +80,10 @@ export async function runShare(share: Share, d: Deps): Promise<Result> {
       const pdf = files.length === 1 && isPdf(files[0].mimeType, files[0].fileName) ? attachments[0] : undefined;
       if (pdf) {
         kind = 'pdf';
-        const provider = chooseProvider(prefs, keys);
+        const provider = chooseProvider(prefs, keys, 'pdf');
         if (!provider) {
           status = 'sent_plain';
-          note = noKey;
+          note = noPdfKey();
         } else {
           try {
             summary = await ai(provider, { title, media: 'pdf', attachment: { kind: 'pdf', data: pdf.base64 } });
@@ -119,12 +121,13 @@ export async function runShare(share: Share, d: Deps): Promise<Result> {
         const provider = chooseProvider(prefs, keys);
         if (page.pdfBase64) {
           kind = 'pdf';
-          if (!provider) {
+          const pdfProvider = chooseProvider(prefs, keys, 'pdf');
+          if (!pdfProvider) {
             status = 'sent_plain';
-            note = noKey;
+            note = noPdfKey();
           } else {
             try {
-              summary = await ai(provider, { title, url: base.url, media: 'pdf', attachment: { kind: 'pdf', data: page.pdfBase64 } });
+              summary = await ai(pdfProvider, { title, url: base.url, media: 'pdf', attachment: { kind: 'pdf', data: page.pdfBase64 } });
             } catch (e) {
               status = 'sent_fallback';
               note = `Not summarized: ${(e as Error).message}`;

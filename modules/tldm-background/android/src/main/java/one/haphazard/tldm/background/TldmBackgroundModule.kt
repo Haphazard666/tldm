@@ -29,9 +29,9 @@ class TldmBackgroundModule : Module() {
       ctx.stopService(Intent(ctx, SendService::class.java))
     }
 
-    Function("notify") { title: String, text: String ->
+    Function("notify") { title: String, text: String, kind: String ->
       val ctx = appContext.reactContext ?: return@Function false
-      SendService.notifyResult(ctx, title, text)
+      SendService.notifyResult(ctx, title, text, kind == "sent")
     }
   }
 }

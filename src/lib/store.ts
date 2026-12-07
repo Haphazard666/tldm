@@ -4,10 +4,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import type { Keys, Prefs, Result } from './pipeline';
-import type { Provider } from './ai';
+import { PROVIDERS, type Provider } from './ai';
 
 export type AppTheme = 'auto' | 'dark' | 'light';
-export type Settings = Prefs & { appTheme: AppTheme };
+export type Settings = Prefs & { appTheme: AppTheme; notifySent: boolean };
 
 export const DEFAULTS: Settings = {
   recipients: [],
@@ -19,6 +19,7 @@ export const DEFAULTS: Settings = {
   language: 'auto',
   emailTheme: 'dark',
   appTheme: 'auto',
+  notifySent: true,
 };
 
 export async function loadSettings(): Promise<Settings> {
@@ -29,8 +30,8 @@ export const saveSettings = (s: Settings) => AsyncStorage.setItem('settings', JS
 
 const keyName = (p: Provider) => `key_${p}`;
 export async function loadKeys(): Promise<Keys> {
-  const [claude, gemini] = await Promise.all([SecureStore.getItemAsync(keyName('claude')), SecureStore.getItemAsync(keyName('gemini'))]);
-  return { ...(claude ? { claude } : {}), ...(gemini ? { gemini } : {}) };
+  const values = await Promise.all(PROVIDERS.map((p) => SecureStore.getItemAsync(keyName(p))));
+  return Object.fromEntries(PROVIDERS.flatMap((p, i) => (values[i] ? [[p, values[i]]] : []))) as Keys;
 }
 export async function saveKey(p: Provider, value: string) {
   const v = value.trim();

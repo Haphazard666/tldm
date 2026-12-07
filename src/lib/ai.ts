@@ -1,8 +1,12 @@
-// Calls Claude or Gemini directly with the user's own key (no proxy).
+// Calls Claude, Gemini, OpenAI or Grok (xAI) directly with the user's own key (no proxy).
 // Non-streaming: the result goes into an email, nobody watches it type.
 import { buildPrompt } from '../shared/prompt.js';
 
-export type Provider = 'claude' | 'gemini';
+export type Provider = 'claude' | 'gemini' | 'openai' | 'xai';
+export const PROVIDERS: Provider[] = ['claude', 'gemini', 'openai', 'xai'];
+export const PROVIDER_NAME: Record<Provider, string> = { claude: 'Claude', gemini: 'Gemini', openai: 'OpenAI', xai: 'Grok' };
+/** Providers that read PDFs natively. OpenAI and Grok get only page text. */
+export const READS_PDF: Provider[] = ['claude', 'gemini'];
 export type Attachment = { kind: 'pdf'; data: string } | { kind: 'youtube'; url: string };
 export type SummaryOptions = {
   provider: Provider;
@@ -24,7 +28,12 @@ export type SummaryOptions = {
 export const MODELS: Record<Provider, string[]> = {
   claude: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'],
   gemini: ['gemini-3.5-flash', 'gemini-3.1-flash-lite'],
+  openai: ['gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.2-sol'],
+  xai: ['grok-4.7', 'grok-4.3'],
 };
+
+// OpenAI and xAI share the Chat Completions shape.
+const CHAT_BASE: Record<'openai' | 'xai', string> = { openai: 'https://api.openai.com/v1', xai: 'https://api.x.ai/v1' };
 
 export class AiError extends Error {}
 
@@ -54,6 +63,29 @@ export async function summarize(o: SummaryOptions): Promise<string> {
     if (!out) throw new AiError('Claude returned an empty summary.');
     return out;
   }
+  if (o.provider === 'openai' || o.provider === 'xai') {
+    const name = PROVIDER_NAME[o.provider];
+    if (o.attachment) throw new AiError(`${name} can't read ${o.attachment.kind === 'pdf' ? 'PDFs' : 'videos'} here. Add a ${o.attachment.kind === 'pdf' ? 'Claude or Gemini' : 'Gemini'} key.`);
+    // Reasoning tokens count toward the cap, so leave headroom (as with Gemini).
+    const cap = p.maxTokens * 4;
+    const res = await f(`${CHAT_BASE[o.provider]}/chat/completions`, {
+      method: 'POST',
+      signal: o.signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${o.apiKey}` },
+      body: JSON.stringify({
+        model: o.model,
+        messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
+        ...(o.provider === 'openai' ? { max_completion_tokens: cap, reasoning_effort: 'low' } : { max_tokens: cap }),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new AiError(describe(name, res.status, body?.error?.message ?? body?.error));
+    const msg = body.choices?.[0]?.message;
+    if (msg?.refusal) throw new AiError('The model declined to summarize this.');
+    const out = String(msg?.content ?? '').trim();
+    if (!out) throw new AiError(`${name} returned an empty summary.`);
+    return out;
+  }
   const parts = o.attachment?.kind === 'pdf'
     ? [{ inlineData: { mimeType: 'application/pdf', data: o.attachment.data } }, { text: p.user }]
     : o.attachment?.kind === 'youtube'
@@ -76,10 +108,10 @@ export async function summarize(o: SummaryOptions): Promise<string> {
   return out;
 }
 
-function describe(name: string, status: number, detail?: string): string {
+function describe(name: string, status: number, detail?: unknown): string {
   if (status === 401 || status === 403) return `${name} rejected your API key. Check it in Settings.`;
   if (status === 404) return `That ${name} model is not available for your key.`;
   if (status === 429) return `${name} is rate limiting your key. Try again shortly.`;
   if (status === 529 || status === 503) return `${name} is overloaded. Try again shortly.`;
-  return `${name} returned an error (${status})${detail ? `: ${detail.slice(0, 120)}` : ''}.`;
+  return `${name} returned an error (${status})${typeof detail === 'string' && detail ? `: ${detail.slice(0, 120)}` : ''}.`;
 }

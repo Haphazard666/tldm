@@ -15,7 +15,7 @@ export default function Home() {
       {setupNeeded ? (
         <Card style={{ borderColor: colors.warn }}>
           <Text style={{ color: colors.warn, fontWeight: '700' }}>! Finish setup</Text>
-          <Text style={{ color: colors.fg, marginTop: 6 }}>Connect Gmail and add who gets the emails. {keys.claude || keys.gemini ? '' : 'Add a Claude or Gemini key for summaries.'}</Text>
+          <Text style={{ color: colors.fg, marginTop: 6 }}>Connect Gmail and add who gets the emails. {Object.values(keys).some(Boolean) ? '' : 'Add an AI key (Claude, Gemini, OpenAI or Grok) for summaries.'}</Text>
           <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
             <Button primary title="Open settings" onPress={() => router.push('/settings')} />
           </View>

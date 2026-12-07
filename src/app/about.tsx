@@ -28,6 +28,8 @@ const LINKS: { section: string; items: LinkItem[] }[] = [
     items: [
       { title: 'Get a Claude API key', note: 'console.anthropic.com', url: 'https://console.anthropic.com/settings/keys' },
       { title: 'Get a Gemini API key', note: 'aistudio.google.com', url: 'https://aistudio.google.com/apikey' },
+      { title: 'Get an OpenAI API key', note: 'platform.openai.com', url: 'https://platform.openai.com/api-keys' },
+      { title: 'Get a Grok API key', note: 'console.x.ai', url: 'https://console.x.ai' },
       { title: "Review TL;DM's Gmail access", note: 'Google account → Third-party connections', url: 'https://myaccount.google.com/connections' },
     ],
   },
