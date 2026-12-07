@@ -2,6 +2,11 @@
 # Runs inside the emulator (shots.yml): clean status bar, dark mode, then the Maestro flow.
 set -euo pipefail
 adb install -r tldm-demo.apk
+# A cold emulator throws "Pixel Launcher isn't responding" dialogs over the app: hide them, let it settle.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global anr_show_background 0
+sleep 25
+adb shell input keyevent KEYCODE_HOME
 adb shell cmd uimode night yes
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter

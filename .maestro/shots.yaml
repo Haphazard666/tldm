@@ -4,6 +4,11 @@ appId: one.haphazard.tldm
 ---
 - launchApp:
     clearState: true
+- runFlow:
+    when:
+      visible: "Wait"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "Too long? Mail it."
     timeout: 60000
