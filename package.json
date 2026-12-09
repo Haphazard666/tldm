@@ -1,6 +1,6 @@
 {
   "name": "tldm",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",

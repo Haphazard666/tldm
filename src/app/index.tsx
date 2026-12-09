@@ -7,6 +7,7 @@ import { STATUS } from '../components/theme';
 import { appVersion } from '../lib/version';
 import type { Timings } from '../lib/pipeline';
 import { allowNotifications, notificationsAllowed } from '../lib/notifyPermission';
+import { useShareQueue } from '../components/ShareQueue';
 
 const secs = (ms?: number) => (ms == null ? null : `${(ms / 1000).toFixed(1)}s`);
 function formatTimings(t: Timings): string {
@@ -16,6 +17,7 @@ function formatTimings(t: Timings): string {
 export default function Home() {
   const { ready, recent, colors, account, keys, settings, clearAllRecent } = useApp();
   const router = useRouter();
+  const { queue } = useShareQueue();
   const setupNeeded = !account || settings.recipients.length === 0;
   const [notifOk, setNotifOk] = useState(true);
   // Brand-new install: go straight to the wizard. Phones set up before it existed are left alone.
@@ -49,6 +51,11 @@ export default function Home() {
           <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
             <Button primary title="Allow notifications" onPress={() => allowNotifications(true).then(setNotifOk)} />
           </View>
+        </Card>
+      ) : null}
+      {queue.length ? (
+        <Card>
+          <Text style={{ color: colors.fg }} accessibilityLiveRegion="polite">… Sending {queue.length === 1 ? '1 item' : `${queue.length} items`}. You can keep sharing.</Text>
         </Card>
       ) : null}
       <Card style={{ flex: 1 }}>
