@@ -1,0 +1,9 @@
+# Used by scripts/fgs-video.sh when Android shows an app chooser for the shared link.
+appId: android
+---
+- tapOn: "TL;DM"
+- runFlow:
+    when:
+      visible: "Just once"
+    commands:
+      - tapOn: "Just once"

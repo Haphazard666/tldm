@@ -13,6 +13,7 @@ import { runShare, type Result, type Share } from '../lib/pipeline';
 import { summarize } from '../lib/ai';
 import { sendMail } from '../lib/gmail';
 import { readFileBase64 } from '../lib/files';
+import { DEMO, wait } from '../lib/demo';
 
 export type QueuedShare = { id: string; at: number; share: Share };
 type QueueState = { queue: QueuedShare[]; working: QueuedShare | null; last: Result | null; background: boolean };
@@ -85,7 +86,13 @@ export function ShareQueueProvider({ children }: { children: ReactNode }) {
       const { settings: prefs, keys: k } = latest.current;
       let r: Result;
       try {
-        r = await runShare(item.share, { prefs, keys: k, readPage, readFileBase64, summarize, sendMail });
+        if (DEMO) {
+          // Demo build (store recordings): no account or key on the emulator, so fake a send.
+          await wait(7000);
+          r = { status: 'sent', kind: 'link', title: item.share.title || 'The quiet economics of night trains in Europe', url: item.share.url ?? undefined, timings: { page: 1400, ai: 2600, mail: 700 } };
+        } else {
+          r = await runShare(item.share, { prefs, keys: k, readPage, readFileBase64, summarize, sendMail });
+        }
       } catch (e) {
         r = { status: 'failed', kind: 'unknown', title: item.share.title || item.share.url || 'Shared item', note: (e as Error).message };
       }

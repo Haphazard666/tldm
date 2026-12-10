@@ -17,5 +17,6 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 mkdir -p shots-out && cd shots-out
 "$HOME/.maestro/bin/maestro" test ../.maestro/shots.yaml --test-output-dir=maestro-out || status=$?
 cd ..
+./scripts/fgs-video.sh || echo "fgs video failed"
 find shots-out -name '*.png' -o -name '*.mp4' | sort
 exit "${status:-0}"
