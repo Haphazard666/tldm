@@ -170,3 +170,27 @@ test('checkKey uses free model lists and maps a bad key', async () => {
   const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
   assert.match((await checkKey('openai', 'sk', down))!, /Couldn't reach OpenAI/);
 });
+
+test('excerpt cuts long text at a word and keeps short text whole', async () => {
+  const { excerpt } = await import('../src/lib/pipeline.ts');
+  assert.equal(excerpt(undefined), undefined);
+  assert.equal(excerpt('  short text  '), 'short text');
+  const e = excerpt('alpha beta gamma delta '.repeat(100), 50)!;
+  assert.ok(e.length <= 51 && e.endsWith('…') && !e.includes('  '));
+});
+
+test('a non-article page is sent as-is with an excerpt of its text', async () => {
+  const { d, sent } = deps({ readPage: async () => ({ isArticle: false, title: 'Repo', text: 'Install with npm. Then run the server.' }) });
+  const r = await runShare({ url: 'https://example.com/repo' }, d);
+  assert.equal(r.status, 'sent_plain');
+  assert.match(sent[0].text, /Install with npm/);
+});
+
+test('readHtml pulls article text out of plain HTML without a WebView', async () => {
+  const { readHtml } = await import('../src/lib/readHtml.ts');
+  const para = '<p>' + 'This is a sentence about night trains in Europe, and why they are back. '.repeat(12) + '</p>';
+  const page = readHtml(`<html lang="en"><head><title>Night trains</title></head><body><nav>menu</nav><article><h1>Night trains</h1>${para}${para}${para}</article></body></html>`);
+  assert.equal(page.isArticle, true);
+  assert.equal(page.lang, 'en');
+  assert.match(page.text ?? '', /night trains in Europe/);
+});

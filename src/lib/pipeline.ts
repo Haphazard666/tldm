@@ -23,6 +23,17 @@ export type Prefs = {
   emailTheme: 'dark' | 'light';
 };
 export type Keys = Partial<Record<Provider, string>>;
+/** The start of a page's text, cut at a word, for emails sent without a summary. A bare link
+ *  with no text tends to land in Spam. */
+export function excerpt(text: string | undefined, max = 700): string | undefined {
+  const t = (text ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (!t) return undefined;
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return `${cut.slice(0, sp > max * 0.6 ? sp : max).trimEnd()}…`;
+}
+
 export type Page = { isArticle: boolean; title?: string; text?: string; lang?: string; pdfBase64?: string };
 
 export type Deps = {
@@ -147,9 +158,11 @@ export async function runShare(share: Share, deps: Deps): Promise<Result> {
           }
         } else if (!page.isArticle || (page.text?.length ?? 0) < MIN_SUMMARY_CHARS) {
           status = 'sent_plain';
+          body = excerpt(page.text);
         } else if (!provider) {
           status = 'sent_plain';
           note = noKey;
+          body = excerpt(page.text);
         } else {
           try {
             summary = await ai(provider, { text: page.text, title, url: base.url, pageLang: page.lang });

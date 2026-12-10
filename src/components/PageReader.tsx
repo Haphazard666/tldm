@@ -3,10 +3,11 @@
 // If that finds no article (script-built pages, paywalls), load the real page in the WebView,
 // with the user's cookies, and read it once its text is there.
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { READABILITY_JS } from '../vendor/readability';
 import { bytesToBase64 } from '../lib/mime';
+import { readHtml } from '../lib/readHtml';
 import type { Page } from '../lib/pipeline';
 import { MIN_SUMMARY_CHARS } from '../shared/classify.js';
 
@@ -108,7 +109,22 @@ export function PageReaderProvider({ children }: { children: ReactNode }) {
         setJob({ ...j, key: Date.now() });
       });
     const fetched = await fetchHtml(url);
+    let jsPage: Page | null = null;
     if (fetched) {
+      // Plain JS first: no WebView, so it works with the app in the background too.
+      try {
+        jsPage = readHtml(fetched.html);
+      } catch {
+        jsPage = null;
+      }
+      if (jsPage?.isArticle && (jsPage.text?.length ?? 0) >= MIN_SUMMARY_CHARS) return jsPage;
+    }
+    if (AppState.currentState !== 'active') {
+      // A hidden WebView doesn't load while TL;DM is in the background, so use what we have.
+      if (jsPage) return jsPage;
+      throw new Error("couldn't read the page while TL;DM was in the background");
+    }
+    if (fetched && !jsPage) {
       const page = await load({ fast: true, url: fetched.baseUrl, html: fetched.html }, FAST_PARSE_MS).catch(() => null);
       if (page?.isArticle && (page.text?.length ?? 0) >= MIN_SUMMARY_CHARS) return page;
     }
