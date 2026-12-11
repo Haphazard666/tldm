@@ -1,6 +1,6 @@
 // What happens to one share: classify, read, summarize, email. Pure orchestration with injected
 // side effects, so node:test can run it without a phone. Mirrors the proxy's share pipeline.
-import { normalizeShare, classifyShare, isPdf, MIN_SUMMARY_CHARS } from '../shared/classify.js';
+import { normalizeShare, classifyShare, isPdf, youTubeWatchUrl, MIN_SUMMARY_CHARS } from '../shared/classify.js';
 import { composeEmail } from '../shared/emailhtml.js';
 import { MODELS, PROVIDERS, READS_PDF, type Provider, type SummaryOptions } from './ai.ts';
 import type { Attachment } from './mime.ts';
@@ -122,10 +122,10 @@ export async function runShare(share: Share, deps: Deps): Promise<Result> {
       const provider = chooseProvider(prefs, keys, 'youtube');
       if (!provider) {
         status = 'sent_plain';
-        note = 'Not summarized: YouTube videos need a Gemini key.';
+        note = 'Not summarized: YouTube videos need a free Gemini key. Add one in TL;DM Settings (how: tldm.app/gemini.html).';
       } else {
         try {
-          summary = await ai(provider, { title, url: base.url, media: 'youtube', attachment: { kind: 'youtube', url: base.url } });
+          summary = await ai(provider, { title, url: base.url, media: 'youtube', attachment: { kind: 'youtube', url: youTubeWatchUrl(base.url) } });
         } catch (e) {
           status = 'sent_fallback';
           note = `Not summarized: ${(e as Error).message}`;

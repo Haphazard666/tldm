@@ -194,3 +194,13 @@ test('readHtml pulls article text out of plain HTML without a WebView', async ()
   assert.equal(page.lang, 'en');
   assert.match(page.text ?? '', /night trains in Europe/);
 });
+
+test('YouTube links of every shape become a watch URL for Gemini', async () => {
+  const { youTubeWatchUrl } = await import('../src/shared/classify.js');
+  const want = 'https://www.youtube.com/watch?v=djbJ8Gf8_30';
+  assert.equal(youTubeWatchUrl('https://youtube.com/live/djbJ8Gf8_30?si=abc'), want);
+  assert.equal(youTubeWatchUrl('https://youtu.be/djbJ8Gf8_30?si=abc'), want);
+  assert.equal(youTubeWatchUrl('https://m.youtube.com/shorts/djbJ8Gf8_30'), want);
+  assert.equal(youTubeWatchUrl('https://www.youtube.com/watch?v=djbJ8Gf8_30&t=5'), want);
+  assert.equal(youTubeWatchUrl('https://example.com/x'), 'https://example.com/x');
+});

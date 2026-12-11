@@ -18,6 +18,21 @@ export function isYouTube(raw) {
   }
 }
 
+/** The plain watch URL for any YouTube link shape (youtu.be, /shorts/, /live/, /embed/), which Gemini accepts. */
+export function youTubeWatchUrl(raw) {
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.replace(/^(www|m|music)\./, '');
+    let id = '';
+    if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+    else if (url.pathname === '/watch') id = url.searchParams.get('v') ?? '';
+    else id = (/^\/(?:shorts|live|embed)\/([\w-]+)/.exec(url.pathname) ?? [])[1] ?? '';
+    return id ? `https://www.youtube.com/watch?v=${id}` : raw;
+  } catch {
+    return raw;
+  }
+}
+
 /**
  * Android apps share links in many shapes: a bare URL, "Title https://…",
  * or the URL in a separate field. Returns { url, title, text } with the link
