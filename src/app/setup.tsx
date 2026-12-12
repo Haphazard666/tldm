@@ -26,8 +26,8 @@ const KEY_STEPS: Record<Provider, string[]> = {
 };
 const KEY_NOTE: Record<Provider, string> = {
   gemini: 'Gemini has a free tier. On the free tier Google may use what you send to improve its models.',
-  claude: 'Claude keys need a few dollars of prepaid credit. A summary costs about a cent.',
-  openai: 'OpenAI keys need prepaid credit. A summary costs about a cent. It can’t read PDFs or videos.',
+  claude: 'This is a developer key from console.anthropic.com, not your Claude app subscription. It needs a few dollars of prepaid credit. A summary costs about a cent.',
+  openai: 'This is a developer key from platform.openai.com, not your ChatGPT subscription. It needs prepaid credit. A summary costs about a cent. It can’t read PDFs or videos.',
   xai: 'Grok keys need prepaid credit. It can’t read PDFs or videos.',
 };
 
@@ -154,6 +154,7 @@ export default function Setup() {
         <H>Connect Gmail</H>
         <P>TL;DM sends from your own Gmail, so emails come from you and nothing passes through our servers.</P>
         <P muted>It asks only for permission to send. It can't read your mail.</P>
+        <P muted>Google will show two screens. If it says the app isn't verified yet, tap Continue (the app is still in testing). Then tick "Send email on your behalf" and tap Continue. That's expected: TL;DM only sends the summaries you share, to the addresses you choose.</P>
         {account ? <P><Text style={{ color: colors.ok }}>✓ Connected as {account}</Text></P> : null}
         <Row>
           <Back />
@@ -184,8 +185,15 @@ export default function Setup() {
   } else if (step === 3) {
     body = (
       <>
-        <H>{provider === 'gemini' ? 'Get a free Gemini key' : `Add a ${PROVIDER_NAME[provider]} key`}</H>
-        <P muted>The summaries come from an AI service, using a key that is yours. It stays encrypted on this phone.</P>
+        <H>{provider === 'gemini' ? 'Get a free AI key (1 minute)' : `Add a ${PROVIDER_NAME[provider]} key`}</H>
+        {provider === 'gemini' ? (
+          <>
+            <P>An AI key is a code that lets TL;DM ask an AI to write your summaries. Google gives one for free.</P>
+            <P muted>It doesn't matter which AI you use day to day (ChatGPT, Claude or none). You don't need any AI subscription. Even if you use Claude or ChatGPT, take the free Gemini key: it's the easiest and the only one that also summarizes YouTube.</P>
+          </>
+        ) : (
+          <P muted>The summaries come from an AI service, using a key that is yours. It stays encrypted on this phone.</P>
+        )}
         {KEY_STEPS[provider].map((t, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
             <Text style={{ color: colors.brandDim, fontFamily: MONO, fontWeight: '700', width: 18 }}>{i + 1}</Text>
@@ -202,7 +210,7 @@ export default function Setup() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 }}>
           {(['gemini', 'claude', 'openai', 'xai'] as Provider[]).filter((p) => p !== provider).map((p) => (
             <Pressable key={p} onPress={() => { setProvider(p); setKeyMsg(null); }} accessibilityRole="button" hitSlop={8}>
-              <Text style={{ color: colors.fg, textDecorationLine: 'underline' }}>I have {p === 'openai' ? 'an' : 'a'} {PROVIDER_NAME[p]} key</Text>
+              <Text style={{ color: colors.fg, textDecorationLine: 'underline' }}>{p === 'gemini' ? 'Back to the free Gemini key' : `I already pay for ${p === 'openai' ? 'an' : 'a'} ${PROVIDER_NAME[p]} API key`}</Text>
             </Pressable>
           ))}
         </View>
