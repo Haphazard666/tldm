@@ -14,14 +14,17 @@ import { summarize } from '../lib/ai';
 import { sendMail } from '../lib/gmail';
 import { readFileBase64 } from '../lib/files';
 import { DEMO, wait } from '../lib/demo';
+import { shareLabel } from '../lib/label';
 
 export type QueuedShare = { id: string; at: number; share: Share };
-type QueueState = { queue: QueuedShare[]; working: QueuedShare | null; last: Result | null; background: boolean };
-const Ctx = createContext<QueueState>({ queue: [], working: null, last: null, background: false });
+type Flash = { id: string; title: string; count: number };
+type QueueState = { queue: QueuedShare[]; working: QueuedShare | null; last: Result | null; background: boolean; flash: Flash | null; flashDone: () => void };
+const Ctx = createContext<QueueState>({ queue: [], working: null, last: null, background: false, flash: null, flashDone: () => {} });
 export const useShareQueue = () => useContext(Ctx);
 
 const STORE = 'queue';
 const isEmpty = (s: Share) => !s.text && !s.url && !s.files?.length;
+
 
 export function toShare(si: { text?: string | null; webUrl?: string | null; meta?: { title?: string } | null; files?: { path: string; mimeType: string; fileName: string; size?: number | null }[] | null }): Share {
   return { text: si.text, url: si.webUrl, title: si.meta?.title, files: si.files };
@@ -39,6 +42,8 @@ export function ShareQueueProvider({ children }: { children: ReactNode }) {
   const [working, setWorking] = useState<QueuedShare | null>(null);
   const [last, setLast] = useState<Result | null>(null);
   const [background, setBackground] = useState(false);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const flashDone = useCallback(() => { setFlash(null); moveToBack(); }, []);
   const busy = useRef(false);
   const queueRef = useRef(queue);
   queueRef.current = queue;
@@ -59,7 +64,7 @@ export function ShareQueueProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoaded(true));
   }, []);
 
-  // A new share: take it, hand the phone straight back, and queue it.
+  // A new share: take it, queue it, play the short send animation, then hand the phone back.
   useEffect(() => {
     if (!hasShareIntent) return;
     const share = toShare(shareIntent);
@@ -69,7 +74,8 @@ export function ShareQueueProvider({ children }: { children: ReactNode }) {
     setQueue((q) => save([...q, item]));
     const inService = startSending(sendingText(queueRef.current.length + 1));
     setBackground(inService);
-    if (inService) moveToBack();
+    // Show the quick send animation, then get out of the way (flashDone moves the app back).
+    if (inService) setFlash({ id: item.id, title: shareLabel(share), count: queueRef.current.length + 1 });
     else router.navigate('/share'); // no background service (not Android): show progress
   }, [hasShareIntent]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -110,5 +116,5 @@ export function ShareQueueProvider({ children }: { children: ReactNode }) {
     })();
   }, [ready, loaded, queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <Ctx.Provider value={{ queue, working, last, background }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ queue, working, last, background, flash, flashDone }}>{children}</Ctx.Provider>;
 }

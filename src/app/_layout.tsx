@@ -4,6 +4,7 @@ import { ShareIntentProvider } from 'expo-share-intent';
 import { AppStateProvider, useApp } from '../components/AppState';
 import { PageReaderProvider } from '../components/PageReader';
 import { ShareQueueProvider } from '../components/ShareQueue';
+import { SendFlash } from '../components/SendFlash';
 
 function Shell() {
   const { colors } = useApp();
@@ -11,6 +12,7 @@ function Shell() {
     <>
       <StatusBar style={colors.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+      <SendFlash />
     </>
   );
 }

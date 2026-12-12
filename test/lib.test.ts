@@ -204,3 +204,11 @@ test('YouTube links of every shape become a watch URL for Gemini', async () => {
   assert.equal(youTubeWatchUrl('https://www.youtube.com/watch?v=djbJ8Gf8_30&t=5'), want);
   assert.equal(youTubeWatchUrl('https://example.com/x'), 'https://example.com/x');
 });
+
+test('the send animation labels a share by title, file, site or text', async () => {
+  const { shareLabel } = await import('../src/lib/label.ts');
+  assert.equal(shareLabel({ title: 'Night trains', url: 'https://x.com/a' }), 'Night trains');
+  assert.equal(shareLabel({ url: 'https://www.nytimes.com/a/b' }), 'nytimes.com');
+  assert.equal(shareLabel({ files: [{ path: '/x', mimeType: 'application/pdf', fileName: 'lease.pdf' }] }), 'lease.pdf');
+  assert.equal(shareLabel({ text: '  hello there ' }), 'hello there');
+});
