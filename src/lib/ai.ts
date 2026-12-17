@@ -35,6 +35,10 @@ export const MODELS: Record<Provider, string[]> = {
 // OpenAI and xAI share the Chat Completions shape.
 const CHAT_BASE: Record<'openai' | 'xai', string> = { openai: 'https://api.openai.com/v1', xai: 'https://api.x.ai/v1' };
 
+// The Chrome extension calls Anthropic from a chrome-extension:// origin, which the API refuses
+// without this opt-in. The app sends no Origin, so it changes nothing there.
+const BROWSER_OK = { 'anthropic-dangerous-direct-browser-access': 'true' };
+
 export class AiError extends Error {}
 
 const MAX_INPUT_CHARS = 120_000;
@@ -53,7 +57,7 @@ export async function summarize(o: SummaryOptions): Promise<string> {
     const res = await f('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       signal: o.signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': '2023-06-01' },
+      headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': '2023-06-01', ...BROWSER_OK },
       body: JSON.stringify({ model: o.model, max_tokens: p.maxTokens, system: p.system, messages: [{ role: 'user', content }], output_config: { effort: 'low' } }),
     });
     const body = await res.json().catch(() => ({}));
@@ -131,7 +135,7 @@ export async function checkKey(provider: Provider, key: string, fetchImpl?: type
   if (!k) return 'Paste a key first.';
   const name = PROVIDER_NAME[provider];
   const req: [string, Record<string, string>] =
-    provider === 'claude' ? ['https://api.anthropic.com/v1/models?limit=1', { 'x-api-key': k, 'anthropic-version': '2023-06-01' }]
+    provider === 'claude' ? ['https://api.anthropic.com/v1/models?limit=1', { 'x-api-key': k, 'anthropic-version': '2023-06-01', ...BROWSER_OK }]
     : provider === 'gemini' ? ['https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { 'x-goog-api-key': k }]
     : [`${CHAT_BASE[provider]}/models`, { authorization: `Bearer ${k}` }];
   try {
