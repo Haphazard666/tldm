@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TL;DM options</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header>
+    <img src="icons/wordmark.png" alt="TL;DM" class="wordmark">
+    <p class="tag">Too Long; Did Mail. Click the toolbar icon and the summary lands in your inbox.</p>
+    <div class="savebar"><button id="save" class="primary">Save</button><span id="saved" class="msg" role="status"></span></div>
+  </header>
+
+  <section>
+    <h2>1. Gmail</h2>
+    <p class="hint">TL;DM sends from the Google account this Chrome profile is signed in to, with permission to send only.</p>
+    <div class="row"><span id="gmailState" class="state"></span><button id="gmailConnect">Connect Gmail</button><button id="gmailDisconnect">Disconnect</button></div>
+  </section>
+
+  <section>
+    <h2>2. Send to</h2>
+    <label for="recipients">Email addresses, one per line</label>
+    <textarea id="recipients" rows="3" spellcheck="false"></textarea>
+    <label for="subjectPrefix">Subject starts with</label>
+    <input id="subjectPrefix" type="text">
+  </section>
+
+  <section>
+    <h2>3. AI</h2>
+    <p class="hint">Bring your own key. It stays in this Chrome profile and goes only to the provider you pick. A free Gemini key is the easiest start, and it is the only one that can summarize YouTube.</p>
+    <label for="provider">Use first</label>
+    <select id="provider"></select>
+    <label for="model">Model</label>
+    <select id="model"></select>
+    <div id="keys"></div>
+  </section>
+
+  <section>
+    <h2>4. Summary</h2>
+    <label for="style">Style</label><select id="style"></select>
+    <label for="length">Length</label><select id="length"></select>
+    <label for="language">Language</label><select id="language"></select>
+    <label for="emailTheme">Email look</label><select id="emailTheme"></select>
+  </section>
+
+  <section>
+    <h2>5. Read links</h2>
+    <p class="hint">Right-clicking a link sends it without opening it. For that, Chrome asks once to let TL;DM read any site. Without it, links you have not opened go out without a summary.</p>
+    <div class="row"><span id="linksState" class="state"></span><button id="linksAllow">Allow</button><button id="linksRevoke">Turn off</button></div>
+  </section>
+
+  <section>
+    <h2>Recent</h2>
+    <ul id="recent"></ul>
+    <button id="clearRecent">Clear Recent</button>
+  </section>
+
+  <footer><span id="version"></span> · <a href="https://tldm.app" target="_blank" rel="noopener">tldm.app</a> · <a href="https://tldm.haphazard.one/app/privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
