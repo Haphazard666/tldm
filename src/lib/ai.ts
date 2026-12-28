@@ -7,7 +7,22 @@ export const PROVIDERS: Provider[] = ['claude', 'gemini', 'openai', 'xai'];
 export const PROVIDER_NAME: Record<Provider, string> = { claude: 'Claude', gemini: 'Gemini', openai: 'OpenAI', xai: 'Grok' };
 /** Providers that read PDFs natively. OpenAI and Grok get only page text. */
 export const READS_PDF: Provider[] = ['claude', 'gemini'];
-export type Attachment = { kind: 'pdf'; data: string } | { kind: 'youtube'; url: string };
+export type MediaFile = { mimeType: string; data: string };
+export type Attachment =
+  | { kind: 'pdf'; data: string }
+  | { kind: 'youtube'; url: string }
+  /** Pictures sent with the text (TikTok photo slides, a video's cover). */
+  | { kind: 'images'; images: MediaFile[] }
+  /** A short video file, Gemini only. */
+  | { kind: 'video'; mimeType: string; data: string };
+/** Picture types each provider takes. Gemini also reads HEIC. */
+const IMAGE_TYPES: Record<Provider, RegExp> = {
+  claude: /^image\/(jpeg|png|gif|webp)$/,
+  openai: /^image\/(jpeg|png|gif|webp)$/,
+  xai: /^image\/(jpeg|png)$/,
+  gemini: /^image\/(jpeg|png|webp|heic|heif)$/,
+};
+export const imagesFor = (provider: Provider, images: MediaFile[]) => images.filter((i) => IMAGE_TYPES[provider].test(i.mimeType));
 export type SummaryOptions = {
   provider: Provider;
   apiKey: string;
@@ -19,7 +34,7 @@ export type SummaryOptions = {
   title?: string;
   url?: string;
   pageLang?: string;
-  media?: 'pdf' | 'youtube';
+  media?: 'pdf' | 'youtube' | 'tiktok';
   attachment?: Attachment;
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
@@ -46,10 +61,12 @@ export async function summarize(o: SummaryOptions): Promise<string> {
   if (truncated) text = text.slice(0, MAX_INPUT_CHARS);
   const p = buildPrompt({ text, title: o.title, url: o.url, style: o.style, length: o.length, language: o.language, pageLang: o.pageLang, truncated, media: o.media });
   if (o.provider === 'claude') {
-    if (o.attachment?.kind === 'youtube') throw new AiError('Claude cannot watch videos. YouTube needs a Gemini key.');
+    if (o.attachment?.kind === 'youtube' || o.attachment?.kind === 'video') throw new AiError('Claude cannot watch videos. Videos need a Gemini key.');
     const content = o.attachment?.kind === 'pdf'
       ? [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: o.attachment.data } }, { type: 'text', text: p.user }]
-      : [{ type: 'text', text: p.user }];
+      : o.attachment?.kind === 'images'
+        ? [...imagesFor('claude', o.attachment.images).map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mimeType, data: i.data } })), { type: 'text', text: p.user }]
+        : [{ type: 'text', text: p.user }];
     const res = await f('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       signal: o.signal,
@@ -65,7 +82,11 @@ export async function summarize(o: SummaryOptions): Promise<string> {
   }
   if (o.provider === 'openai' || o.provider === 'xai') {
     const name = PROVIDER_NAME[o.provider];
-    if (o.attachment) throw new AiError(`${name} can't read ${o.attachment.kind === 'pdf' ? 'PDFs' : 'videos'} here. Add a ${o.attachment.kind === 'pdf' ? 'Claude or Gemini' : 'Gemini'} key.`);
+    if (o.attachment && o.attachment.kind !== 'images') throw new AiError(`${name} can't read ${o.attachment.kind === 'pdf' ? 'PDFs' : 'videos'} here. Add a ${o.attachment.kind === 'pdf' ? 'Claude or Gemini' : 'Gemini'} key.`);
+    const pics = o.attachment?.kind === 'images' ? imagesFor(o.provider, o.attachment.images) : [];
+    const userContent = pics.length
+      ? [...pics.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mimeType};base64,${i.data}` } })), { type: 'text', text: p.user }]
+      : p.user;
     // Reasoning tokens count toward the cap, so leave headroom (as with Gemini).
     const cap = p.maxTokens * 4;
     const res = await f(`${CHAT_BASE[o.provider]}/chat/completions`, {
@@ -74,7 +95,7 @@ export async function summarize(o: SummaryOptions): Promise<string> {
       headers: { 'content-type': 'application/json', authorization: `Bearer ${o.apiKey}` },
       body: JSON.stringify({
         model: o.model,
-        messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
+        messages: [{ role: 'system', content: p.system }, { role: 'user', content: userContent }],
         ...(o.provider === 'openai' ? { max_completion_tokens: cap, reasoning_effort: 'low' } : { max_tokens: cap }),
       }),
     });
@@ -90,7 +111,11 @@ export async function summarize(o: SummaryOptions): Promise<string> {
     ? [{ inlineData: { mimeType: 'application/pdf', data: o.attachment.data } }, { text: p.user }]
     : o.attachment?.kind === 'youtube'
       ? [{ fileData: { fileUri: o.attachment.url } }, { text: p.user }]
-      : [{ text: p.user }];
+      : o.attachment?.kind === 'video'
+        ? [{ inlineData: { mimeType: o.attachment.mimeType, data: o.attachment.data } }, { text: p.user }]
+        : o.attachment?.kind === 'images'
+          ? [...imagesFor('gemini', o.attachment.images).map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })), { text: p.user }]
+          : [{ text: p.user }];
   const res = await f(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(o.model)}:generateContent`, {
     method: 'POST',
     signal: o.signal,

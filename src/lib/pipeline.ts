@@ -2,7 +2,8 @@
 // side effects, so node:test can run it without a phone. Mirrors the proxy's share pipeline.
 import { normalizeShare, classifyShare, isPdf, youTubeWatchUrl, MIN_SUMMARY_CHARS } from '../shared/classify.js';
 import { composeEmail } from '../shared/emailhtml.js';
-import { MODELS, PROVIDERS, READS_PDF, type Provider, type SummaryOptions } from './ai.ts';
+import { MODELS, PROVIDERS, READS_PDF, imagesFor, type Provider, type SummaryOptions } from './ai.ts';
+import { isTikTok, readTikTok, tiktokTitle, type TikTok } from './tiktok.ts';
 import type { Attachment } from './mime.ts';
 
 export type SharedFile = { path: string; mimeType: string; fileName: string; size?: number | null };
@@ -43,6 +44,8 @@ export type Deps = {
   readFileBase64: (path: string) => Promise<string>;
   summarize: (o: SummaryOptions) => Promise<string>;
   sendMail: (m: { to: string[]; subject: string; text: string; html: string; attachments?: Attachment[] }) => Promise<void>;
+  /** Reads a TikTok post; defaults to the plain-fetch reader in tiktok.ts. */
+  readTikTok?: (url: string, opts: { video: boolean }) => Promise<TikTok>;
 };
 
 /** Email header art lives with the TL;DM web app (Gmail can't show SVG or inline fonts). */
@@ -68,11 +71,12 @@ export async function runShare(share: Share, deps: Deps): Promise<Result> {
       timings[step] = (timings[step] ?? 0) + Date.now() - t;
     }
   };
-  const d: Deps = { ...deps, readPage: timed('page', deps.readPage), summarize: timed('ai', deps.summarize), sendMail: timed('mail', deps.sendMail) };
+  const d: Deps = { ...deps, readPage: timed('page', deps.readPage), readTikTok: timed('page', deps.readTikTok ?? ((u: string, o: { video: boolean }) => readTikTok(u, o))), summarize: timed('ai', deps.summarize), sendMail: timed('mail', deps.sendMail) };
   const { prefs, keys } = d;
   const files = (share.files ?? []).filter((f) => f?.path);
   const base = normalizeShare({ url: share.url ?? '', text: share.text ?? '', title: share.title ?? '' });
   let kind = files.length ? 'file' : classifyShare(base);
+  if (kind === 'link' && isTikTok(base.url)) kind = 'tiktok';
   let title = base.title || base.url || files[0]?.fileName || 'Shared item';
   let status: Status = 'sent';
   let summary: string | undefined;
@@ -129,6 +133,57 @@ export async function runShare(share: Share, deps: Deps): Promise<Result> {
         } catch (e) {
           status = 'sent_fallback';
           note = `Not summarized: ${(e as Error).message}`;
+        }
+      }
+    } else if (kind === 'tiktok') {
+      let t: TikTok | undefined;
+      try {
+        t = await d.readTikTok!(base.url, { video: !!keys.gemini });
+      } catch (e) {
+        status = 'sent_fallback';
+        note = `Couldn't read the TikTok post: ${(e as Error).message}`;
+      }
+      if (t) {
+        // TikTok's own share text ("Check out … on TikTok") says nothing; the caption does.
+        title = tiktokTitle(t);
+        const spoken = t.transcript ? `\n\nTranscript of the video:\n${t.transcript}` : '';
+        const text = `${t.author ? `Posted by @${t.author.replace(/^@/, '')}\n` : ''}Caption: ${t.caption || '(none)'}${spoken}`;
+        const caption = t.caption ? `Caption: ${t.caption}` : undefined;
+        const problems = t.problems.length ? `${t.problems.join('. ')}.` : undefined;
+        if (t.video && keys.gemini) {
+          try {
+            summary = await ai('gemini', { text, title, url: t.url, media: 'tiktok', attachment: { kind: 'video', mimeType: t.video.mimeType, data: t.video.data } });
+          } catch (e) {
+            t.problems.push(`the video couldn't be watched (${(e as Error).message})`);
+          }
+        }
+        if (!summary) {
+          const provider = chooseProvider(prefs, keys);
+          const pics = provider ? imagesFor(provider, t.images) : [];
+          const enough = pics.length > 0 || !!t.transcript || t.caption.length >= 200;
+          if (!provider) {
+            status = 'sent_plain';
+            note = noKey;
+            body = caption;
+          } else if (!enough) {
+            status = 'sent_plain';
+            body = caption;
+            note = t.type === 'video'
+              ? (keys.gemini ? `Not summarized: TikTok gave no way to watch this video and it has no captions.${problems ? ` ${problems}` : ''}` : 'Not summarized: this video has no captions. To have TikTok videos watched, add a free Gemini key in TL;DM Settings (how: tldm.app/gemini.html).')
+              : `Not summarized: the slides couldn't be read.${problems ? ` ${problems}` : ''}`;
+          } else {
+            try {
+              summary = await ai(provider, { text, title, url: t.url, media: 'tiktok', attachment: pics.length ? { kind: 'images', images: pics } : undefined });
+              if (t.type === 'video' && !keys.gemini) note = 'Summarized from the video\'s captions and cover. Add a free Gemini key in Settings to have the video itself watched.';
+              else if (t.problems.length) note = `${t.problems.join('. ')}.`;
+            } catch (e) {
+              status = 'sent_fallback';
+              body = caption;
+              note = `Not summarized: ${(e as Error).message}`;
+            }
+          }
+        } else if (problems) {
+          note = problems;
         }
       }
     } else if (kind === 'link') {
