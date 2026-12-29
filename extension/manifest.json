@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "TL;DM",
+  "short_name": "TL;DM",
+  "description": "Too Long; Did Mail. One click sends this page's summary to your inbox, using your own AI key and Gmail.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": { "default_title": "TL;DM: send this page to your inbox", "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" } },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "identity"],
+  "host_permissions": [
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.x.ai/*",
+    "https://gmail.googleapis.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "oauth2": {
+    "client_id": "1097125076134-fuj4l5q6nhl1c7tec4r3iv44fvs4ic7v.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/gmail.send"]
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmXM/Nfre6yEh0zRzLGHzcXj4UAByrskupChXNZsey9FgioB3qPmGlukgiSgTcc1OfTJUhKSiNvxGCFgkQBHDkF7q99t+fiIj1Dt73JMUOBHA+74RHjg7rTSZ+fTVD7ythmzAIXvRRstw5qgEPN3RshJFuclBbXbGhNWVQO6sgJwiEESX4UKXLYuvyns38z4R6nMmCFoBvqm10ixBmQl/RpfMBrnxwLIYz24m8cFw8luEMjd1ocOIMgqTU0lDQNV8Q/Gauo9dyOrKmhHoiY7m7gTVzEMBCzvbu6zk9gao+aBRWmhDC6DG7SGT+qe0e3+6iURV+LQHStabi2zckvoAIwIDAQAB"
+}
