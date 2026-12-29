@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "one.haphazard.tldm",
+      "allowBackup": false,
       "versionCode": 18,
       "adaptiveIcon": {
         "backgroundColor": "#050807",

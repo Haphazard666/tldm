@@ -19,6 +19,7 @@ Email **tldm@haphazard.one** with what you found and how to repeat it. Please do
 
 | Risk | Answer |
 |---|---|
+| Copies in the cloud | Android backup is switched off for the app, so settings and the Recent list are not copied to Google |
 | Other apps on the phone | Keys are kept in secure storage backed by the Android Keystore |
 | Too much access to Gmail | The app asks for permission to send only. It can't read your mail |
 | Someone in the middle | AI and Gmail calls use HTTPS and go straight from the phone to the company you chose |
