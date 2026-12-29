@@ -28,6 +28,13 @@ test('tiktok: photo post parsed, JPEG picked over HEIC', () => {
   assert.equal(tiktokTitle(p), '@doc.sleep: Sleep better');
 });
 
+test('tiktok: phone-site key (webapp.reflow.video.detail) is read too', () => {
+  const html = `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.app-context': {}, 'webapp.reflow.video.detail': { statusCode: 0, itemInfo: { itemStruct: { ...PHOTO, video: { playAddr: '', duration: 0, subtitleInfos: [] } } } } } })}</script>`;
+  const p = parseTikTok(html, 'u')!;
+  assert.equal(p.type, 'photo');
+  assert.equal(p.imageUrls.length, 2);
+});
+
 test('tiktok: video post parsed with captions; bare page gives null', () => {
   const p = parseTikTok(page(VIDEO), 'u')!;
   assert.equal(p.type, 'video');

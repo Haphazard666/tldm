@@ -49,7 +49,16 @@ export function parseTikTok(html: string, url: string): TikTokPost | null {
   const m = /<script[^>]*id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
   let item: any;
   try {
-    if (m) item = JSON.parse(m[1])?.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
+    if (m) {
+      // The key varies: 'webapp.video-detail' on the desktop site, 'webapp.reflow.video.detail' on
+      // the phone site (what TL;DM gets). Take any scope entry that carries a post.
+      const scope = JSON.parse(m[1])?.__DEFAULT_SCOPE__ ?? {};
+      const keys = ['webapp.video-detail', 'webapp.reflow.video.detail', ...Object.keys(scope)];
+      for (const k of keys) {
+        item = scope[k]?.itemInfo?.itemStruct;
+        if (item) break;
+      }
+    }
     if (!item) {
       // Older pages: SIGI_STATE with an ItemModule keyed by post id.
       const s = /<script[^>]*id=["']SIGI_STATE["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
